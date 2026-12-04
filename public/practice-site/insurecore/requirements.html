@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InsureCore PolicyHub - Business Requirements</title>
+  <link rel="stylesheet" href="ic.css">
+</head>
+<body style="background:#e9edf1">
+<div class="doc">
+  <h1>InsureCore PolicyHub - Business Requirements</h1>
+  <p>Personal Auto, Homeowners (section 14) and the commercial and umbrella lines (sections 15 to 25: Commercial Property, General Liability, Workers' Compensation, Commercial Auto, Businessowners, Personal Umbrella, Dwelling Fire / Landlord, Commercial Umbrella, Inland Marine, Professional Liability and Cyber), releases 1 (policy), 2 (claims), 3 (billing), 4 (API) and 5 (change and renewal) (training). This is the document a tester receives: use it to design test cases, then check the application against it. If the application and this document disagree, you have found a defect.</p>
+  <p><a href="index.html">Open the application</a> &nbsp;|&nbsp; Test users: <code>agent1</code> (Producer), <code>uw1</code> (Underwriter), <code>adj1</code> (Adjuster), <code>sup1</code> (Claims Supervisor), <code>bill1</code> (Billing Clerk), <code>admin1</code> (Administrator), <code>locked1</code> (locked). Password <code>Test@123</code>.</p>
+
+  <h2>1. Roles and permissions</h2>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">ROL-1</td><td>Producer can create accounts, create and quote submissions, request approval and bind.</td></tr>
+    <tr><td class="rid">ROL-2</td><td>Underwriter can do everything a Producer can and is the only role that can approve a referred underwriting issue.</td></tr>
+    <tr><td class="rid">ROL-3</td><td>Only an Administrator can open the Administration tab. Other roles see an Access denied message.</td></tr>
+    <tr><td class="rid">ROL-5</td><td>Only an Adjuster or Claims Supervisor can create a claim, set a reserve, make a payment or close a claim. Producers, Underwriters and Administrators can open a claim but see it read only.</td></tr>
+    <tr><td class="rid">ROL-6</td><td>Only a Claims Supervisor can approve or reject a pending payment and reopen a closed claim.</td></tr>
+    <tr><td class="rid">ROL-7</td><td>Only a Billing Clerk can record or reverse a payment, issue a refund and reinstate a policy. Every other role sees the billing account read only. Only an Administrator can run the billing batch from Administration.</td></tr>
+    <tr><td class="rid">ROL-4</td><td>A locked user cannot log in. A wrong password shows a generic message that does not say which part was wrong.</td></tr>
+  </table>
+
+  <h2>2. Accounts</h2>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">ACC-1</td><td>A Person account needs first name, last name, date of birth (MM/DD/YYYY, not in the future), address, city, state and a 5 digit ZIP. A Company account needs a company name instead of the person fields.</td></tr>
+    <tr><td class="rid">ACC-2</td><td>Phone is optional but must be 555-555-5555 format. Email is optional but must be a valid address.</td></tr>
+    <tr><td class="rid">ACC-3</td><td>A second Person account with the same first name, last name and date of birth (any letter case) must be refused with a message naming the existing account. A company with the same name is also a duplicate.</td></tr>
+    <tr><td class="rid">ACC-4</td><td>Account search by last name or company is a "contains" search and is not case sensitive. Account number is an exact match. Criteria combine with AND.</td></tr>
+  </table>
+
+  <h2>3. Submission wizard</h2>
+  <p>Steps in order: Offerings, Qualification, Policy Info, Drivers, Vehicles, Coverages, Risk Analysis, Quote, Policy Review. Next validates the current step. A step further ahead is not reachable from the left menu until it has been visited. Changing any data after a quote discards the quote and the Quote and Policy Review steps become unavailable until a new quote is produced.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">SUB-1</td><td>All three qualification questions must be answered.</td></tr>
+    <tr><td class="rid">SUB-2</td><td>Effective Date is required, in MM/DD/YYYY, not in the past and not more than 60 days in the future.</td></tr>
+    <tr><td class="rid">SUB-3</td><td>If a Prior Insurer other than None is chosen, Years with Prior Insurer is required and must be a whole number 0 to 99.</td></tr>
+    <tr><td class="rid">SUB-4</td><td>At least one driver and one vehicle are required.</td></tr>
+    <tr><td class="rid">SUB-5</td><td>Driver: first and last name, date of birth (driver must be 16 or older on the effective date), license number (one letter then 7 digits, no two drivers with the same number), license state, years licensed (whole number), at-fault accidents (whole number, 0 or more), moving violations (whole number, 0 or more).</td></tr>
+    <tr><td class="rid">SUB-6</td><td>Vehicle: VIN of exactly 17 letters and digits without I, O or Q; model year 1900 up to next year; make; model; cost new a whole number above 0; primary use; annual mileage 0 to 100,000; garaging ZIP of 5 digits.</td></tr>
+    <tr><td class="rid">SUB-7</td><td>Every validation error is listed in the Validation Results box at the top and the field is highlighted. The Clear link removes the box.</td></tr>
+    <tr><td class="rid">SUB-8</td><td>Going Back to an earlier step must never lose or change data that was already entered.</td></tr>
+  </table>
+
+  <h2>4. Rating</h2>
+  <p>Premium is calculated per vehicle, then discounted, then fees are added. All amounts round to cents at each line.</p>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">RAT-1</td><td><b>Base rate</b> per vehicle per 12 months by base state: CA 520, TX 480, NY 610, FL 640, IL 450, WA 400. A 6 month term uses half of every amount (including the optional coverage prices).</td></tr>
+    <tr><td class="rid">RAT-2</td><td><b>Vehicle age factor</b> (current year minus model year): 0 to 2 years 1.20, 3 to 7 years 1.00, 8 to 15 years 0.85, over 15 years 0.75.</td></tr>
+    <tr><td class="rid">RAT-3</td><td><b>Use factor</b>: Pleasure 0.90, Commute 1.00, Business 1.20. <b>Mileage factor</b>: up to 7,500 is 0.90; 7,501 to 15,000 is 1.00; above 15,000 is 1.15.</td></tr>
+    <tr><td class="rid">RAT-4</td><td><b>Driver factor</b> is taken from the single highest-risk driver. Age on the effective date: under 25 is 1.45, 25 to 64 is 1.00, 65 and over is 1.15. Add 0.20 for each at-fault accident (counting at most 3) and 0.10 for each moving violation. If years licensed is under 3, multiply the result by 1.10. Age is the real age: a birthday after the effective date does not count yet.</td></tr>
+    <tr><td class="rid">RAT-5</td><td><b>Vehicle base</b> = base rate x vehicle age x use x mileage x driver factor x term factor. Coverage premiums: Liability = 45% of vehicle base x liability factor (50/100 is 0.90, 100/300 is 1.00, 250/500 is 1.25). Collision = 35% x deductible factor (250 is 1.15, 500 is 1.00, 1000 is 0.85, None is not charged). Comprehensive = 20% x deductible factor (100 is 1.10, 250 is 1.00, 500 is 0.90, None is not charged).</td></tr>
+    <tr><td class="rid">RAT-6</td><td><b>Optional coverages</b> per vehicle per 12 months: Uninsured Motorist 45, Rental 30, Roadside 18.</td></tr>
+    <tr><td class="rid">RAT-7</td><td><b>Multi-car discount</b> on the premium: 2 vehicles 5%, 3 or more vehicles 10%.</td></tr>
+    <tr><td class="rid">RAT-8</td><td><b>Fees</b>: policy fee 25.00 flat. State surcharge is 2.5% of the discounted premium. Total Cost = premium + fee + surcharge.</td></tr>
+    <tr><td class="rid">RAT-9</td><td>The Total Cost shown on the Quote screen and on the Policy Review screen must be the same, and must be the premium stored on the bound policy.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> CA, 12 months, one 2020 vehicle used for Commute, 12,000 miles, one 36 year old driver with no accidents and 8 years licensed, 100/300 liability, 500 collision, 250 comprehensive, no options. Vehicle base = 520 x 1.00 x 1.00 x 1.00 x 1.00 = 520.00. Liability 234.00 + Collision 182.00 + Comprehensive 104.00 = 520.00. Fee 25.00, surcharge 13.00, <b>Total Cost 558.00</b>.</div>
+
+  <h2>5. Underwriting</h2>
+  <table>
+    <tr><th>ID</th><th>Trigger</th><th>Effect</th></tr>
+    <tr><td class="rid">UWR-1</td><td>A driver is under 18 on the effective date</td><td><b>Block Bind</b>: needs Underwriter approval.</td></tr>
+    <tr><td class="rid">UWR-2</td><td>A driver has 3 or more at-fault accidents</td><td><b>Block Quote</b>: not eligible. Fix the data to continue.</td></tr>
+    <tr><td class="rid">UWR-3</td><td>DUI question answered Yes</td><td><b>Block Bind</b>.</td></tr>
+    <tr><td class="rid">UWR-4</td><td>Commercial or ride-share use answered Yes</td><td><b>Block Quote</b>.</td></tr>
+    <tr><td class="rid">UWR-5</td><td>Prior cancellation answered Yes</td><td><b>Block Bind</b>.</td></tr>
+    <tr><td class="rid">UWR-6</td><td>Vehicle model year before 1981</td><td><b>Block Quote</b>.</td></tr>
+    <tr><td class="rid">UWR-7</td><td>Vehicle cost new above $75,000</td><td><b>Block Bind</b>.</td></tr>
+    <tr><td class="rid">UWR-8</td><td colspan="2">A Producer can request approval for a Block Bind issue; only an Underwriter can approve it. Bind Only and Issue Policy must both be refused while any Block Bind issue is not approved.</td></tr>
+  </table>
+
+  <h2>6. Binding and issuing</h2>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">BND-1</td><td>Bind Only creates the policy with status Bound. Issue Policy (after a confirmation dialog) creates it In Force. A Bound policy can be issued later from Actions.</td></tr>
+    <tr><td class="rid">BND-2</td><td>Policy numbers are unique and never reused. A bound submission cannot be edited again.</td></tr>
+    <tr><td class="rid">BND-3</td><td>Withdraw Transaction (after confirmation) closes a submission so that it cannot be edited or bound.</td></tr>
+  </table>
+
+  <h2>7. Cancellation</h2>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CAN-1</td><td>Only In Force or Bound policies can be canceled. Source is Insured or Carrier. Reason and Cancellation Date are required.</td></tr>
+    <tr><td class="rid">CAN-2</td><td>The date must lie between the effective and expiration dates. An insured-requested cancellation cannot be backdated before today. A carrier cancellation needs at least 10 days notice from today.</td></tr>
+    <tr><td class="rid">CAN-3</td><td>Pro-rata refund = premium before fees x unearned days / term days, where unearned days = days from the cancellation date to the expiration date. An insured-requested cancellation has a short-rate penalty of 10% of that refund. Fees are never refunded.</td></tr>
+    <tr><td class="rid">CAN-4</td><td>The policy then shows status Canceled with the date, reason and refund, and a Transactions line.</td></tr>
+  </table>
+
+  <h2>9. Claims (release 2)</h2>
+  <p>A claim is created with <b>Claim &gt; New Claim</b> (three steps: Find Policy, Basic Information, Review and Finish). The claim file shows the loss, the financials, one exposure per coverage that is hit, the payments and a history.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CLM-1</td><td>The policy is found by its exact number (any letter case). An unknown number shows an error and the wizard cannot continue.</td></tr>
+    <tr><td class="rid">CLM-2</td><td>Required: loss date (MM/DD/YYYY), loss type, location (3+ characters), at fault, injuries, driver, vehicle, reported by, reporter name, description (10+ characters). Police report number is required when injuries is Yes. Third party name is required for a Liability loss.</td></tr>
+    <tr><td class="rid">CLM-3</td><td>The loss date cannot be in the future and cannot be more than 365 days ago.</td></tr>
+    <tr><td class="rid">CLM-4</td><td><b>Coverage verification.</b> The policy must be In Force. A Bound policy that was never issued is not in force. The loss date must be on or after the policy effective date, before the expiration date and before the cancellation date if the policy was canceled. When verification fails the claim cannot be created.</td></tr>
+    <tr><td class="rid">CLM-5</td><td>Collision losses need Collision coverage, Comprehensive and Glass losses need Comprehensive coverage. Without it the claim is created with no exposure and a warning. Liability losses always have coverage.</td></tr>
+    <tr><td class="rid">CLM-6</td><td><b>Exposures</b> created automatically: Vehicle Damage or Glass Damage (first party, with the policy deductible), Third-Party Property Damage (Liability), and a Bodily Injury exposure when injuries is Yes. A claim with injuries is flagged for Claims Supervisor review. Reserves start at $0.00.</td></tr>
+  </table>
+  <h3>Reserves</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">RES-1</td><td>A reserve is a dollar amount of 0 or more with at most 2 decimals, and a reason is required.</td></tr>
+    <tr><td class="rid">RES-2</td><td>Authority per exposure: Adjuster up to $10,000.00, Claims Supervisor up to $100,000.00. A higher value is refused.</td></tr>
+    <tr><td class="rid">RES-3</td><td>A reserve cannot be set below the amount already paid plus pending payments on the exposure.</td></tr>
+  </table>
+  <h3>Payments</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">PAY-1</td><td>Payee, payment type (Partial or Final) and a gross amount above 0 with at most 2 decimals are required.</td></tr>
+    <tr><td class="rid">PAY-2</td><td><b>Deductible.</b> The deductible left on a first-party exposure is taken from the first payments: deductible applied = the smaller of the gross amount and the deductible left. Net payment = gross - deductible applied. Liability exposures have no deductible. A rejected payment gives its deductible back.</td></tr>
+    <tr><td class="rid">PAY-3</td><td>The net payment plus payments waiting for approval cannot exceed the reserve. The message tells the user to increase the reserve first.</td></tr>
+    <tr><td class="rid">PAY-4</td><td><b>Payment authority</b> on the net amount: an Adjuster pays up to and including $5,000.00 at once (status Paid); above that the payment is Pending Approval. A Claims Supervisor pays up to and including $25,000.00; above that the payment is refused.</td></tr>
+    <tr><td class="rid">PAY-5</td><td>Total Paid counts only payments with status Paid. Pending Approval is shown separately. Remaining Reserve = Total Reserve - Total Paid - Pending.</td></tr>
+    <tr><td class="rid">PAY-6</td><td>A Final payment, once paid, closes its exposure and releases any unused reserve (reserve becomes the amount paid).</td></tr>
+  </table>
+  <h3>Closing</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CLS-1</td><td>An exposure cannot be closed while it has a payment waiting for approval.</td></tr>
+    <tr><td class="rid">CLS-2</td><td>A claim cannot be closed while an exposure is open or a payment is waiting for approval. The message lists each blocker.</td></tr>
+    <tr><td class="rid">CLS-3</td><td>A closed claim cannot be edited. Only a Claims Supervisor can reopen it.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Collision claim, deductible $500, reserve $7,500. The Adjuster pays $6,000.00 gross: deductible applied $500.00, net <b>$5,500.00</b>. That is above $5,000.00, so the payment is Pending Approval. Total Paid stays $0.00, Pending is $5,500.00, Remaining Reserve is $2,000.00. After the Supervisor approves: Total Paid $5,500.00, Pending $0.00, deductible left $0.00.</div>
+
+  <h2>10. Billing (release 3)</h2>
+  <p>Every policy has a billing account created when it is bound. The <b>billing date</b> is the date the billing screens work with. Testers can move it forward in the Test Lab (+1, +7, +30 days) and then run the <b>billing batch</b> (Administration, or the Test Lab) to see invoices go past due, notices go out and policies cancel. Without the batch nothing is sent or canceled.</p>
+  <h3>Payment plans</h3>
+  <p>The plan is chosen on the Policy Info step (default Monthly). The amount to schedule is the policy Total Cost from the quote (premium + policy fee + surcharge).</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">BIL-1</td><td><b>Pay in Full</b>: one invoice due on the effective date. A 3% discount on the premium (before fees) is given. No installment fee.</td></tr>
+    <tr><td class="rid">BIL-2</td><td><b>Quarterly</b>: one invoice every 3 months from the effective date (4 for a 12 month term, 2 for a 6 month term), in equal parts. Installment fee <b>$5.00</b> on every invoice except the first.</td></tr>
+    <tr><td class="rid">BIL-3</td><td><b>Monthly</b>: one invoice a month (12 or 6). The first invoice (down payment) is 20% of the total; the others share the rest equally. Installment fee <b>$3.00</b> on every invoice except the first.</td></tr>
+    <tr><td class="rid">BIL-4</td><td>Cents are never lost or added: the premium parts of all invoices add up exactly to the amount scheduled. The last invoice takes the rounding difference.</td></tr>
+    <tr><td class="rid">BIL-5</td><td>The first invoice is due on the effective date, or on the bind date if that is later, and is billed at once. Other invoices are billed 21 days before their due date and are <i>Planned</i> before that. The due date of invoice <i>n</i> is the effective date plus the plan step times (<i>n</i> - 1) months.</td></tr>
+    <tr><td class="rid">BIL-6</td><td>Invoice status: Planned (not yet billed), Billed (billed, due date not passed), Past Due (due date passed with an amount left), Paid, Void (after cancellation, due after the cancellation date and unpaid).</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Total Cost $517.00, Monthly, 12 months. Down payment = 20% = <b>$103.40</b>. The other 11 invoices share $413.60: 11 x $37.60 = $413.60, plus the $3.00 fee = <b>$40.60</b> each. All invoices together: $103.40 + 11 x $40.60 = <b>$550.00</b> (= $517.00 + 11 fees of $3.00).</div>
+  <h3>Payments</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">PMT-1</td><td>Required: amount (above 0, at most 2 decimals, at most $100,000.00), method, date received (MM/DD/YYYY, not in the future, not more than 60 days ago).</td></tr>
+    <tr><td class="rid">PMT-2</td><td>Reference by method: Check needs a check number of 3 to 10 digits; Credit Card needs the last 4 digits; ACH needs 6 to 12 letters or digits; Cash needs none, and Cash above $1,000.00 is refused.</td></tr>
+    <tr><td class="rid">PMT-3</td><td><b>Allocation.</b> A payment is applied to the oldest open invoice first (by due date), then to the next ones. A payment can prepay Planned invoices. An amount that exceeds all invoices becomes a <b>credit balance</b>.</td></tr>
+    <tr><td class="rid">PMT-4</td><td>A partial payment leaves the rest of the invoice open and the invoice stays Past Due if it was.</td></tr>
+    <tr><td class="rid">PMT-5</td><td><b>Reversal</b> (returned payment): the invoices it paid open again, and a <b>$25.00 returned payment fee</b> invoice is added, due at once. A reason is required.</td></tr>
+    <tr><td class="rid">PMT-6</td><td><b>Refund</b> (Check or ACH) cannot exceed the credit balance. The credit balance drops by the refund.</td></tr>
+  </table>
+  <h3>Delinquency and cancellation for non-payment</h3>
+  <p>Days past due are counted from the due date of the oldest Past Due invoice, on the day the batch runs.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">DEL-1</td><td>A 5 day grace period applies. From day 6 the batch sends one <b>past due notice</b> per delinquency.</td></tr>
+    <tr><td class="rid">DEL-2</td><td>From day 11 the batch sends a <b>notice of cancellation</b>. The cancellation date is the later of (due date + 21 days) and (batch date + 10 days). The policy stays In Force until then and shows a Pending Cancellation banner.</td></tr>
+    <tr><td class="rid">DEL-3</td><td>When the past-due amount is paid in full before the cancellation date the notice is withdrawn and the account is Current again. If not, the next batch on or after the cancellation date cancels the policy (reason Non-payment, source Carrier).</td></tr>
+    <tr><td class="rid">DEL-4</td><td>After cancellation the account owes the <b>earned premium</b>: Total Cost - pro-rata unearned premium (the same refund rule as CAN-3, no short-rate penalty) + installment fees of invoices due up to the cancellation date + any returned payment fees. Paid less than that is a balance owed; paid more is a credit balance.</td></tr>
+    <tr><td class="rid">DEL-5</td><td><b>Reinstatement</b> is allowed within 30 days after the cancellation date and only when the balance owed is paid. The policy goes In Force again and records a <b>lapse</b> from the cancellation date to the reinstatement date.</td></tr>
+    <tr><td class="rid">DEL-6</td><td>A loss with a loss date in the lapse is not covered (see the claims coverage check). A loss after the reinstatement is covered again.</td></tr>
+  </table>
+
+  <h2>11. REST API (release 4)</h2>
+  <p>The same rules are available as a REST API for API testing and for setting up test data quickly. Start it with <code>npm run api:insurecore</code> in the project folder. Base URL <code>http://localhost:5182/api/v1</code>. Its data is separate from the web application's data (the API keeps its own data in the server's memory) and <code>POST /reset</code> restores the seed.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">API-1</td><td>All calls except health, reset, login, clock (read) and defects (read) need <code>Authorization: Bearer &lt;token&gt;</code> from <code>POST /auth/login</code>. A missing or wrong token gives 401. A valid token of a role that may not do the call gives 403 FORBIDDEN (same role rules as the web application).</td></tr>
+    <tr><td class="rid">API-2</td><td>Errors always have the shape <code>{ "error": { "code", "message", "details": [{ "field", "message" }] } }</code>. Validation failures are 422 VALIDATION_FAILED with one detail per field; unknown ids are 404; a state conflict is 409.</td></tr>
+    <tr><td class="rid">API-3</td><td>Every business rule in sections 2 to 10 gives the same result through the API as through the web application: the same Total Cost for the same data, the same underwriting issues, the same payment routing, the same delinquency timeline.</td></tr>
+    <tr><td class="rid">API-4</td><td>Dates are ISO (YYYY-MM-DD) in the API. Creating a resource returns 201 with a <code>Location</code> header.</td></tr>
+    <tr><td class="rid">API-5</td><td><code>PUT /clock</code> moves the billing date and <code>POST /billing/batch-runs</code> (Administrator) runs the billing batch, so a delinquency timeline can be tested in seconds. <code>PUT /defects</code> switches seeded defects on (all, a hidden mystery set per area, or a list), exactly like the Test Lab.</td></tr>
+    <tr><td class="rid">API-6</td><td><b>Change, renewal and notes.</b> <code>POST /policies/{number}/changes</code> (effectiveDate, description) and <code>POST /policies/{number}/renewals</code> start a job and return a submission with <code>kind</code> "Change" or "Renewal". The job then uses the submission endpoints: <code>PATCH</code> (policyInfo.effectiveDate, term and state are read only, and paymentPlan too on a change: 422 READ_ONLY_FIELD), <code>quote</code> (<code>quote.change</code> has the prorated amounts, <code>quote.renewalAdjustment</code> the 3%), approvals and <code>bind</code> (a change returns 200 with the changed policy; a renewal returns 201 with the new term). A second job on the same policy gives 409 JOB_IN_PROGRESS; a renewal outside the allowed period gives 422 RENEWAL_NOT_ALLOWED. Notes: <code>GET|POST /accounts/{id}/notes</code>, <code>/policies/{number}/notes</code>, <code>/claims/{number}/notes</code>.</td></tr>
+  </table>
+  <div class="tip">Endpoint list: see the comment at the top of <code>scripts/insurecore-api.mjs</code>. The lessons in the <b>Insurance Lab</b> section of the app walk through the API step by step.</div>
+
+  <h2>12. Policy change, renewal, notes and activities (release 5)</h2>
+  <p>Both jobs open the same wizard as a new submission, starting at Policy Info with the data of the policy copied in. The left menu lists only the steps that apply. Effective Date, Term and Base State are read only; the Payment Plan can be changed on a renewal only.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CHG-1</td><td><b>Start.</b> <i>Actions &gt; Change Policy</i> needs an In Force policy with no other job open on it. The Change Effective Date is required (MM/DD/YYYY), not before the policy effective date, before the expiration date, and within 30 days of the billing date in both directions. A description is required.</td></tr>
+    <tr><td class="rid">CHG-2</td><td><b>Rating.</b> The risk is rated for the whole term with the new data. Difference = new premium before fees - current premium before fees. <b>Prorated change</b> = difference x days from the change date to expiration / days in the term. Surcharge 2.5% of the prorated change. <b>Total change</b> = prorated change + surcharge. No policy fee is added.</td></tr>
+    <tr><td class="rid">CHG-3</td><td>Underwriting rules (section 5) apply to the changed data. Block Quote stops the quote, Block Bind needs approval, as for a submission.</td></tr>
+    <tr><td class="rid">CHG-4</td><td><b>Issue Change</b> (after confirmation) updates the policy data, adds the total change to the policy premium and writes a Transactions line. A positive amount becomes an invoice "Policy change" billed at once; a negative amount becomes a credit on the billing account.</td></tr>
+    <tr><td class="rid">REN-1</td><td><i>Actions &gt; Renew Policy</i> is allowed for an In Force policy that is not yet renewed, no earlier than <b>60 days before expiration</b> (counted from the billing date) and not after expiration.</td></tr>
+    <tr><td class="rid">REN-2</td><td>The renewal term starts on the expiration date of the policy. Rating is the normal rating plus a <b>3% renewal rate adjustment</b> on the premium after the multi-car discount. Fee and surcharge follow (RAT-8).</td></tr>
+    <tr><td class="rid">REN-3</td><td>Bind Only or Issue Renewal creates a new policy period with the number <b>&lt;old number&gt;-02</b> (-03 and so on for later terms), links both policies to each other, and a new billing account on the chosen plan.</td></tr>
+    <tr><td class="rid">NOT-1</td><td>Accounts, policies and claims have <b>Notes</b>: topic, subject (required), note text (required), author and date. Newest first.</td></tr>
+    <tr><td class="rid">DOC-1</td><td><b>Documents.</b> The policy file lists documents made from the policy history: the <b>Declarations</b> page (first history entry), an <b>Endorsement</b> for each issued change, <b>Renewal declarations</b> for a renewal, a <b>Cancellation confirmation</b> and a <b>Reinstatement notice</b>, and a <b>Notice of cancellation</b> while a non-payment cancellation is pending. Each has a name, type, date and status Final; the name opens a viewer with the text. The tab title shows the count.</td></tr>
+    <tr><td class="rid">ACT-1</td><td>The Desktop shows <b>My Activities</b> by role: Producer, submissions to complete and policies due for renewal; Underwriter, issues waiting for approval; Claims Supervisor, payments to approve and injury claims to review; Billing Clerk, past-due accounts and pending cancellations. Open change and renewal jobs show for every role.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Policy PA0005001 (TX, premium before fees $480.00, 365 day term). On day 30 a second 2022 vehicle is added. New premium before fees: 2 x 480.00 = 960.00, less 5% = 912.00. Difference 432.00. Days remaining 335 of 365: 432.00 x 335 / 365 = <b>396.49</b>. Surcharge 9.91. <b>Total change $406.40</b>. Renewal of the same policy: 912.00 x 1.03 = 939.36, plus policy fee 25.00 and surcharge 23.48 (2.5% of 939.36) = <b>$987.84</b>.</div>
+  <p class="muted">Policy change, renewal and notes are also available in the REST API (API-6). Activities are web application only.</p>
+
+  <h2>13. List views and the worksheet (release 6)</h2>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">LV-1</td><td><b>Sorting.</b> Clicking a column header of a list sorts ascending, a second click descending, a third click clears the sort. An arrow shows the direction. Money and number columns sort by value, dates by date, not as text.</td></tr>
+    <tr><td class="rid">LV-2</td><td><b>Paging.</b> Lists show 8 rows per page. With more rows a pager shows "Page x of y", the item count and Previous / Next; Previous is disabled on page 1 and Next on the last page. Sorting applies to all rows, not only to the page shown.</td></tr>
+    <tr><td class="rid">LV-3</td><td><b>Row selection.</b> A list with a toolbar has a checkbox per row and a select-all checkbox for the rows on the page. Selected rows are highlighted. Selection and sort are forgotten when the user opens another page.</td></tr>
+    <tr><td class="rid">LV-4</td><td><b>Account results toolbar.</b> <i>New Submission</i> needs exactly one selected account: none gives "Select an account first.", two or more give "Select only one account to start a submission."</td></tr>
+    <tr><td class="rid">LV-5</td><td><b>My Open Submissions toolbar.</b> <i>Withdraw Selected</i> needs at least one selected submission, asks for confirmation and withdraws all selected ones.</td></tr>
+    <tr><td class="rid">LV-6</td><td><b>Invoices toolbar (Billing Clerk).</b> Only open invoices (Billed or Past Due) have an enabled checkbox. <i>Pay Selected</i> opens Make Payment with the sum of the remaining amounts of the selected invoices. With nothing selected it shows "Select at least one open invoice to pay."</td></tr>
+    <tr><td class="rid">WKS-1</td><td>The submission, change and renewal wizard has a <b>worksheet</b> docked at the bottom of the page. Collapsed it shows the total (or "Not quoted") and the number of underwriting issues, with how many block the quote or the bind. Expanded it shows the premium, fee, surcharge and total and the list of underwriting issues with their status. It is always up to date with the data entered.</td></tr>
+  </table>
+
+  <h2>14. Homeowners (HO-3)</h2>
+  <p>A second line of business, sold in the same application. It uses the same wizard, underwriting, binding, change, renewal, cancellation, billing and claims machinery as Personal Auto: only the risk data, the rating rules, the underwriting rules and the claim rules differ. Everything not stated here (the $25 policy fee, the 2.5% state surcharge, the 3% renewal adjustment, payment plans, cancellation refund, reserve and payment authority, deductible handling, Final payments, closing) behaves exactly as in sections 4 to 12. The product is chosen on the <b>Offerings</b> step (radio list: Personal Auto, Homeowners). Policy numbers start with HO. Changing the product on Offerings discards the data of the other product.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">HO-GEN-1</td><td>The Offerings step lists every available product with a radio button, Personal Auto first. Choosing Homeowners changes the wizard steps 3 to 5 to <b>Dwelling</b>, <b>Protection</b> and <b>Coverages</b>. Steps 1 and 2 (Qualification, Policy Info), 6 to 9 (Risk Analysis, Quote, Policy Review) and the unlock rules are the same as for Personal Auto. Policy Info is common: effective date, term, base state, payment plan, prior insurer.</td></tr>
+    <tr><td class="rid">HO-GEN-2</td><td>The Location panel is prefilled from the account address and can be edited. The state of the risk is the Base State of Policy Info.</td></tr>
+    <tr><td class="rid">HO-GEN-3</td><td>The policy file of a Homeowners policy shows the Location, Dwelling and Protection data and the coverages instead of Drivers and Vehicles. Change Policy offers all data of the three steps. Cancellation reasons are Insured request, Sold home, Non-payment, Underwriting reason, Fraud.</td></tr>
+  </table>
+
+  <h3>14.1 Validation</h3>
+  <p>Messages are listed in the Validation Results box in the style <i>Dwelling: Year Built must be between 1850 and 2027.</i></p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">HO-VAL-1</td><td>All three qualification questions (primary residence, business operated from the home, pool or trampoline) must be answered Yes or No.</td></tr>
+    <tr><td class="rid">HO-VAL-2</td><td><b>Location</b>: street address and city are required, ZIP is 5 digits.</td></tr>
+    <tr><td class="rid">HO-VAL-3</td><td><b>Dwelling</b>: Year Built four digits from 1850 up to next year; Construction Frame, Masonry or Superior; Square Feet a whole number 300 to 20,000; Stories whole number 1 to 4; Roof Age whole number of years 0 to 60; Roof Type Asphalt, Tile or Metal; Replacement Cost Estimate a whole dollar amount from 1 to 10,000,000; Claims in the Last 5 Years a whole number of 0 or more (default 0).</td></tr>
+    <tr><td class="rid">HO-VAL-4</td><td><b>Protection</b>: Fire Protection Class 1 to 10; Distance to Fire Station a number of miles from 0 to 20 with at most one decimal; Central Alarm Yes or No; Sprinkler System Yes or No.</td></tr>
+    <tr><td class="rid">HO-VAL-5</td><td><b>Coverage A</b> is suggested as the Replacement Cost rounded to the nearest 1,000 (312,400 gives 312,000; 312,500 gives 313,000) and follows the Replacement Cost until the user types a value; clearing the field restores the suggestion. A manual Coverage A must be a whole dollar amount above 0 and between 80% and 125% of the Replacement Cost, otherwise <i>Coverages: Coverage A must be between 80% and 125% of the replacement cost ($x to $y).</i></td></tr>
+    <tr><td class="rid">HO-VAL-6</td><td>Coverages B, C and D are read only: B Other Structures 10% of A, C Personal Property 50% of A, D Loss of Use 20% of A. E Personal Liability 100000, 300000 or 500000 (default 100000). F Medical Payments 1000 or 5000 (default 1000). All-Peril Deductible 500, 1000 or 2500 (default 1000).</td></tr>
+    <tr><td class="rid">HO-VAL-7</td><td>Changing any data after a quote discards the quote (status Draft), exactly like Personal Auto.</td></tr>
+  </table>
+
+  <h3>14.2 Rating</h3>
+  <p>One premium for the home. Every part is rounded to cents, then the fee and surcharge are added like for Personal Auto.</p>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">HO-RAT-1</td><td><b>Base rate</b> per $1,000 of Coverage A for 12 months by base state: CA 3.20, TX 6.00, NY 3.80, FL 8.50, IL 4.10, WA 2.90 (any other state 4.50).</td></tr>
+    <tr><td class="rid">HO-RAT-2</td><td><b>Construction</b> factor: Frame 1.15, Masonry 1.00, Superior 0.90. <b>Roof age</b> factor: 0 to 10 years 0.95, 11 to 20 years 1.00, over 20 years 1.20.</td></tr>
+    <tr><td class="rid">HO-RAT-3</td><td><b>Protection class</b> factor: classes 1 to 3 0.90, 4 to 6 1.00, 7 to 8 1.15, 9 to 10 1.30. <b>Central alarm</b> Yes 0.95. <b>Sprinkler</b> Yes 0.92 (No is 1.00 for both).</td></tr>
+    <tr><td class="rid">HO-RAT-4</td><td><b>Deductible</b> factor: 500 is 1.10, 1000 is 1.00, 2500 is 0.90. <b>Liability</b> factor (Coverage E): 100000 is 1.00, 300000 is 1.10, 500000 is 1.20. Coverage F has no factor.</td></tr>
+    <tr><td class="rid">HO-RAT-5</td><td><b>Premium</b> = (A / 1000) x base rate x construction x roof age x protection class x alarm x sprinkler x deductible x liability x term factor. The term factor is 1 for 12 months and 0.5 for 6 months.</td></tr>
+    <tr><td class="rid">HO-RAT-6</td><td><b>Optional coverages</b> (flat per 12 months, multiplied by the term factor, shown as their own lines): Water Backup 75, Scheduled Jewelry 120, Ordinance or Law 60.</td></tr>
+    <tr><td class="rid">HO-RAT-7</td><td>Quote = premium + optional coverages, plus the 3% renewal adjustment for a renewal, plus policy fee 25.00, plus surcharge 2.5% of the premium including options and adjustment (fee excluded). Total Cost is the sum. There is no multi-car style discount. The Quote screen shows a Rating Basis list with every factor used.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example 1.</b> Base state CA on Policy Info, 12 months. Replacement cost 300,000 (A = 300,000), Frame, roof 8 years, protection class 5, alarm Yes, no sprinkler, deductible 1000, liability 100000, no options. 300 x 3.20 = 960.00; x 1.15 = 1,104.00; x 0.95 = 1,048.80; x 1.00 = 1,048.80; x 0.95 = <b>996.36</b>. Fee 25.00, surcharge 24.91 (2.5% of 996.36). <b>Total Cost $1,046.27</b>. The same home in TX (rate 6.00) gives premium 1,868.18, total 1,939.88.</div>
+  <div class="tip"><b>Worked example 2.</b> FL, <b>6 months</b>. Replacement cost 412,400 so A = 412,000, Masonry, roof 15 years, protection class 8, alarm No, sprinkler Yes, deductible 2500, liability 300000, options Water Backup and Ordinance or Law. 412 x 8.50 = 3,502.00; x 1.00 (Masonry) x 1.00 (roof) = 3,502.00; x 1.15 = 4,027.30; x 0.92 = 3,705.116; x 0.90 = 3,334.6044; x 1.10 = 3,668.06484; x 0.5 = <b>1,834.03</b>. Water Backup 75 x 0.5 = 37.50, Ordinance or Law 60 x 0.5 = 30.00. Premium 1,901.53, fee 25.00, surcharge 47.54, <b>Total Cost $1,974.07</b>.</div>
+
+  <h3>14.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">HO-UWR-1</td><td><b>Block Quote</b> (key Q-business): a business is operated from the home (answer Yes). No quote is possible.</td></tr>
+    <tr><td class="rid">HO-UWR-2</td><td><b>Block Quote</b> (U-HO1): Fire Protection Class 10.</td></tr>
+    <tr><td class="rid">HO-UWR-3</td><td><b>Block Quote</b> (U-HO2): Year Built before 1900. (U-HO3) A roof older than 30 years with Roof Type Asphalt.</td></tr>
+    <tr><td class="rid">HO-UWR-4</td><td><b>Block Bind</b> (Q-primary): the home is not the primary residence (answer No). (Q-pool): a swimming pool or trampoline (answer Yes).</td></tr>
+    <tr><td class="rid">HO-UWR-5</td><td><b>Block Bind</b> (U-HO4): 3 or more claims in the last 5 years. (U-HO5): Coverage A above 1,000,000 or below 100,000. (U-HO6): Distance to Fire Station above 10 miles.</td></tr>
+    <tr><td class="rid">HO-UWR-6</td><td>Block Bind issues are requested by a Producer and approved by an Underwriter, and Block Quote issues must be corrected, exactly as in section 5.</td></tr>
+  </table>
+
+  <h3>14.4 Claims</h3>
+  <p>The New Claim wizard of a Homeowners policy has no driver and no vehicle. Loss Type is Fire, Water Damage, Theft, Wind/Hail or Liability. Loss Location is prefilled with the address of the home. Loss date rules (not before the effective date, not in the future, not after cancellation) are the same as for auto.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">HO-CLM-1</td><td>For Fire, Water Damage, Wind/Hail and Theft, <b>Part of the Home Affected</b> is required (Kitchen, Bathroom, Living areas, Bedroom, Basement, Attic, Roof, Garage, Exterior or yard, Whole house). For Fire, Water Damage and Wind/Hail two check boxes are offered: <i>Personal property also damaged (C)</i> and <i>Home not livable (D, Loss of Use)</i>.</td></tr>
+    <tr><td class="rid">HO-CLM-2</td><td>Exposures: Fire, Water Damage and Wind/Hail create <b>Dwelling Damage</b> under Coverage A, plus <b>Personal Property Damage</b> (Coverage C) when ticked and <b>Loss of Use</b> (Coverage D) when ticked. Theft creates <b>Personal Property Damage</b> (Coverage C). Liability creates <b>Third-Party Bodily Injury</b> (Injuries Yes) or <b>Third-Party Property Damage</b> (Injuries No) under Coverage E; the Third Party Name is required and is the claimant. A Liability claim with injuries is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">HO-CLM-3</td><td><b>Deductible</b>: the all-peril deductible of the policy (500, 1000 or 2500) applies once per loss, on the first exposure (Dwelling Damage, or Personal Property Damage for Theft). Personal Property (when it is the second exposure), Loss of Use and every Liability exposure have no deductible. The deductible is subtracted from the first payment(s) exactly as in section 9.</td></tr>
+    <tr><td class="rid">HO-CLM-4</td><td>Reserves, payment authority (Adjuster 5,000.00, Supervisor 25,000.00), approval, Final payments, closing exposures and the claim, and reopening are exactly as in section 9. The claim file shows a <b>Risk Summary</b> (property, dwelling, Coverage A, deductible, liability limit) instead of driver and vehicle, and the loss details of the home.</td></tr>
+  </table>
+  <p class="muted">The REST API supports Homeowners too: POST /submissions with <code>"product": "Homeowners"</code> and the <code>risk</code> and <code>coverages</code> parts (see the header of scripts/insurecore-api.mjs).</p>
+
+  <h2>15. Commercial Property (CP)</h2>
+  <p>The buildings, contents and lost income of a business location. Same wizard, underwriting, binding, change, renewal, cancellation, billing and claims machinery as sections 4 to 14 (the $25 policy fee, the 2.5% surcharge, the 3% renewal adjustment, payment plans, reserve and payment authority, Final payments and closing are unchanged). Policy numbers start with CP. Wizard steps 3 to 5 are <b>Location</b>, <b>Buildings</b> and <b>Coverages</b>. Cancellation reasons: Insured request, Sold or closed the business, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>15.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CP-VAL-1</td><td>Qualification: both questions (property loss of more than $25,000 in the last 3 years; applicant owns or leases the building) must be answered Yes or No.</td></tr>
+    <tr><td class="rid">CP-VAL-2</td><td><b>Location</b> (prefilled from the account): street address, city, ZIP 5 digits; Occupancy Office, Retail, Restaurant, Warehouse or Manufacturing; Cooking Hood System Yes, No or Not applicable (default Not applicable; for a Restaurant it must be Yes or No: <i>Location: Cooking Hood System must be answered Yes or No for a Restaurant.</i>); Year Built four digits from 1850 to next year; Construction Frame, Masonry or Fire Resistive; Stories 1 to 50; Sprinklered Yes or No; Fire Protection Class 1 to 10; Vacancy a whole number 0 to 100 (default 0).</td></tr>
+    <tr><td class="rid">CP-VAL-3</td><td><b>Buildings</b>: at least 1 and at most 5 (<i>Buildings: at least 1 required.</i>, <i>at most 5 allowed.</i>). Each has Description (required), Building Limit (whole dollars 10,000 to 10,000,000), Business Personal Property Limit (0 to 10,000,000) and Business Income Limit (0 to 10,000,000). Messages are numbered: <i>Building 2: Building Limit ($) must be a whole dollar amount from 10,000 to 10,000,000.</i></td></tr>
+    <tr><td class="rid">CP-VAL-4</td><td><b>Coverages</b>: All-Peril Deductible 1000, 2500 or 5000 (default 2500). Optional Equipment Breakdown, flat 150 per 12 months.</td></tr>
+  </table>
+  <h3>15.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">CP-RAT-1</td><td><b>Rate per $100</b> of limit for 12 months by occupancy: Office 0.12, Retail 0.15, Restaurant 0.30, Warehouse 0.18, Manufacturing 0.25. The same rate is used for the building, business personal property and business income limits.</td></tr>
+    <tr><td class="rid">CP-RAT-2</td><td><b>Construction</b> factor: Frame 1.30, Masonry 1.00, Fire Resistive 0.80. <b>Protection class</b> factor: classes 1 to 3 0.90, 4 to 6 1.00, 7 to 9 1.15, 10 1.30 (class 10 is blocked by CP-UWR-2). <b>Sprinklered</b> Yes 0.85, No 1.00.</td></tr>
+    <tr><td class="rid">CP-RAT-3</td><td><b>Deductible</b> factor: 1000 is 1.10, 2500 is 1.00, 5000 is 0.92. <b>Term factor</b>: 1 for 12 months, 0.5 for 6 months.</td></tr>
+    <tr><td class="rid">CP-RAT-4</td><td><b>Premium of a coverage</b> = (limit / 100) x rate x construction x protection class x sprinkler x deductible x term. Each building shows up to three lines (Building, Business personal property, Business income; a limit of 0 gives no line), each rounded to cents. Equipment Breakdown is a separate line, 150 x term. Then the fee, surcharge and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Office, Masonry, protection class 5, sprinklered Yes, deductible 2500, 12 months, one building with Building 500,000, BPP 100,000, Business Income 50,000. Factor = 0.12 x 1.00 x 1.00 x 0.85 x 1.00 = 0.102. Building 5,000 x 0.102 = <b>510.00</b>; BPP 1,000 x 0.102 = <b>102.00</b>; Business Income 500 x 0.102 = <b>51.00</b>. Premium 663.00, fee 25.00, surcharge 16.58, <b>Total Cost $704.58</b>. A second case: one building 4,500,000 / 800,000 / 300,000 gives 4,590.00 + 816.00 + 306.00 = 5,712.00, fee 25.00, surcharge 142.80, <b>Total Cost $5,879.80</b> (and a Block Bind, see CP-UWR-4).</div>
+  <h3>15.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">CP-UWR-1</td><td><b>Block Quote</b> (U-CP1): Vacancy above 40% (40 is allowed, 41 is blocked).</td></tr>
+    <tr><td class="rid">CP-UWR-2</td><td><b>Block Quote</b> (U-CP2): Fire Protection Class 10.</td></tr>
+    <tr><td class="rid">CP-UWR-3</td><td><b>Block Quote</b> (U-CP3): Occupancy Restaurant and Cooking Hood System No.</td></tr>
+    <tr><td class="rid">CP-UWR-4</td><td><b>Block Bind</b> (U-CP4): total insured value (sum of building, BPP and business income limits of all buildings) above 5,000,000 (exactly 5,000,000 is allowed). (Q-loss3): a property loss of more than $25,000 in the last 3 years (answer Yes).</td></tr>
+  </table>
+  <h3>15.4 Claims</h3>
+  <p>Loss Type: Fire, Water, Theft, Wind/Hail, Business Interruption. Loss Location is prefilled with the address.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CP-CLM-1</td><td><b>Building Affected</b> (1 to 5) is required and cannot be higher than the number of buildings (<i>Building Affected must be between 1 and 1 (the policy has 1 building).</i>). For Fire, Water and Wind/Hail two check boxes are offered (BPP also damaged, Business income also lost); Theft offers Business income also lost. Business Interruption requires Days the Business Is Suspended (1 to 365).</td></tr>
+    <tr><td class="rid">CP-CLM-2</td><td>Exposures: Fire, Water and Wind/Hail create <b>Building Damage</b> (Building Coverage), plus Business Personal Property Damage and Business Income Loss when ticked. Theft creates Business Personal Property Damage (and Business Income Loss when ticked). Business Interruption creates Business Income Loss.</td></tr>
+    <tr><td class="rid">CP-CLM-3</td><td><b>Deductible</b>: the policy deductible applies once, on the first exposure of the loss; the other exposures have none. A Fire claim with Business income lost is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">CP-CLM-4</td><td>A reserve cannot exceed the sum of the policy limits of its coverage (Building, BPP or Business Income): <i>The reserve exceeds the limit of the policy for this exposure (Building Coverage: $500,000.00).</i> Authority limits (Adjuster reserve 10,000 and payment 5,000, Supervisor 100,000 and 25,000) apply as in section 9.</td></tr>
+  </table>
+
+  <h2>16. General Liability (GL)</h2>
+  <p>The liability of a business to third parties, rated on sales or payroll by class code. Policy numbers start with GL. Wizard steps 3 to 5 are <b>Business</b>, <b>Class Codes</b> and <b>Coverages</b>. Everything not stated behaves as in section 14. Cancellation reasons: Insured request, Business closed, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>16.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">GL-VAL-1</td><td>Qualification: liability claim of more than $50,000 in the last 3 years; subcontractors used without certificates of insurance. Both must be answered.</td></tr>
+    <tr><td class="rid">GL-VAL-2</td><td><b>Business</b>: Legal Name (prefilled from the account), Industry (description of operations) required; Years in Business a whole number 0 to 200.</td></tr>
+    <tr><td class="rid">GL-VAL-3</td><td><b>Class Codes</b>: 1 to 6. Class Code from the list below, Exposure Base Sales or Payroll (default Sales), Annual Amount a whole dollar amount from 1 to 1,000,000,000.<br>10001 Office, clerical 0.45; 10002 Retail store 1.20; 10003 Restaurant 2.40; 10004 Contractor, carpentry 9.50; 10005 Contractor, electrical 6.80; 10006 Auto repair shop 4.10; 10007 Fireworks sales 14.00 (excluded); 10008 Asbestos removal 22.00 (excluded). The number is the <b>rate per $1,000</b> of the amount for the 1,000,000 / 2,000,000 limit with no deductible.</td></tr>
+    <tr><td class="rid">GL-VAL-4</td><td><b>Coverages</b>: Each Occurrence / General Aggregate Limit 1000000/2000000 or 2000000/4000000 (default the first); Deductible per Claim None, 1000 or 5000 (default None).</td></tr>
+  </table>
+  <h3>16.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">GL-RAT-1</td><td><b>Limit</b> factor: 1M / 2M is 1.00, 2M / 4M is 1.35. <b>Deductible</b> factor: None 1.00, 1000 0.95, 5000 0.90. <b>Term factor</b> 1 or 0.5.</td></tr>
+    <tr><td class="rid">GL-RAT-2</td><td><b>Premium of a class code</b> = (amount / 1000) x class rate x limit factor x deductible factor x term, rounded to cents. One quote line per class code.</td></tr>
+    <tr><td class="rid">GL-RAT-3</td><td><b>Minimum premium</b>: 500.00 for 12 months (250.00 for 6 months), applied to the sum of the class lines. When the sum is lower, an extra line <i>Minimum premium adjustment</i> adds the difference, so the premium is exactly the minimum. Then fee, surcharge and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> 1M / 2M, deductible 1000, 12 months. Class 10002 Retail store, Sales 400,000: 400 x 1.20 x 1.00 x 0.95 = <b>456.00</b>. Class 10001 Office, Payroll 100,000: 100 x 0.45 x 0.95 = <b>42.75</b>. Sum 498.75 is below 500.00, so the minimum premium adjustment is <b>1.25</b> and the premium is 500.00. Fee 25.00, surcharge 12.50, <b>Total Cost $537.50</b>. With only the Office class (and deductible None): 45.00 + 455.00 adjustment = 500.00.</div>
+  <h3>16.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">GL-UWR-1</td><td><b>Block Quote</b> (U-GL1-c1, c2, ...): a class code 10007 Fireworks sales or 10008 Asbestos removal (one issue per excluded class).</td></tr>
+    <tr><td class="rid">GL-UWR-2</td><td><b>Block Bind</b> (U-GL2): the sum of all Annual Amounts (sales and payroll) above 10,000,000 (exactly 10,000,000 is allowed).</td></tr>
+    <tr><td class="rid">GL-UWR-3</td><td><b>Block Bind</b> (U-GL3): Years in Business below 1 (0). (Q-claims3, Q-subs): answer Yes.</td></tr>
+  </table>
+  <h3>16.4 Claims</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">GL-CLM-1</td><td>Loss Type is <b>Bodily Injury</b> or <b>Property Damage</b>. Where It Happened (Insured premises, Customer site, Product or completed work) and Third Party Name are required. A Bodily Injury claim is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">GL-CLM-2</td><td>One exposure: <b>Third-Party Bodily Injury</b> or <b>Third-Party Property Damage</b> under General Liability - Each Occurrence, claimant = the third party. The <b>deductible per claim</b> of the policy (None, 1000 or 5000) is on it and is taken from the first payment(s).</td></tr>
+    <tr><td class="rid">GL-CLM-3</td><td><b>Each occurrence limit</b>: a reserve cannot exceed the each occurrence limit (1,000,000 or 2,000,000): <i>The reserve exceeds the limit of the policy for this exposure (General Liability - Each Occurrence: $1,000,000.00).</i> This is checked in addition to the authority limit, so a Supervisor (authority 100,000) sees only the authority message below 1,000,000 and both messages above it. The aggregate limit is not tracked (documented only).</td></tr>
+  </table>
+
+  <h2>17. Workers' Compensation (WC)</h2>
+  <p>Medical and wage replacement for employees injured at work, rated on payroll by class code. Policy numbers start with WC. Wizard steps 3 to 5 are <b>Employer</b>, <b>Class Codes</b> and <b>Coverages</b>. Everything not stated behaves as in section 14. In real life a <b>premium audit</b> at the end of the term adjusts the premium to the actual payroll; InsureCore documents this and does not implement it (the premium stays the estimate).</p>
+  <h3>17.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">WC-VAL-1</td><td>Qualification: workers' compensation cancelled or non-renewed in the last 3 years; employees working in other states. Both must be answered.</td></tr>
+    <tr><td class="rid">WC-VAL-2</td><td><b>Employer</b>: Legal Name (prefilled); FEIN in the format 12-3456789 (<i>Employer: FEIN must be in the format 12-3456789.</i>); Years in Business 0 to 200; Experience Modifier from 0.70 to 2.00 with exactly two decimals (default 1.00); Written Safety Program in Place Yes or No (required).</td></tr>
+    <tr><td class="rid">WC-VAL-3</td><td><b>Class Codes</b>: 1 to 6. Class Code (list below), Number of Employees 1 to 9,999, Annual Payroll a whole dollar amount greater than 0 (up to 1,000,000,000).<br>Rate per $100 of payroll: 8810 Clerical office 0.25; 8742 Outside sales 0.55; 8017 Retail store 2.10; 9014 Janitorial services 5.60; 7219 Trucking 7.40; 5183 Plumbing 4.20; 5645 Carpentry, residential 9.80; 5551 Roofing 18.50.</td></tr>
+    <tr><td class="rid">WC-VAL-4</td><td><b>Coverages</b>: Employers' Liability Limit 100000/500000/100000 or 500000/500000/500000 (no factor). The workers' compensation benefit itself is statutory.</td></tr>
+  </table>
+  <h3>17.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">WC-RAT-1</td><td><b>Premium of a class code</b> = (payroll / 100) x class rate x experience modifier x term factor (1 or 0.5), rounded to cents. One quote line per class code.</td></tr>
+    <tr><td class="rid">WC-RAT-2</td><td><b>Minimum premium</b>: 750.00 for 12 months (375.00 for 6 months) on the sum of the class lines (before the expense constant). A lower sum is raised with a <i>Minimum premium adjustment</i> line.</td></tr>
+    <tr><td class="rid">WC-RAT-3</td><td><b>Expense constant</b>: flat 160.00 on every policy, not multiplied by the modifier or the term. It is added after the minimum premium check. Then fee 25.00, surcharge 2.5% (of the premium including the expense constant) and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Modifier 1.10, 12 months. Plumbing payroll 500,000: 5,000 x 4.20 x 1.10 = <b>23,100.00</b>. Clerical office payroll 80,000: 800 x 0.25 x 1.10 = <b>220.00</b>. Sum 23,320.00 (above the minimum), expense constant 160.00, premium <b>23,480.00</b>, fee 25.00, surcharge 587.00, <b>Total Cost $24,092.00</b>. A small risk: Clerical office payroll 80,000 with modifier 1.00 gives 200.00, raised to the minimum 750.00; premium 750.00 + 160.00 = 910.00.</div>
+  <h3>17.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">WC-UWR-1</td><td><b>Block Quote</b> (U-WC1): every class code is 5551 Roofing and the Written Safety Program is No. (With one other class, or with the program Yes, there is no issue.)</td></tr>
+    <tr><td class="rid">WC-UWR-2</td><td><b>Block Bind</b> (U-WC2): Experience Modifier above 1.50 (1.50 is allowed, 1.51 is blocked).</td></tr>
+    <tr><td class="rid">WC-UWR-3</td><td><b>Block Bind</b> (U-WC3): total payroll above 5,000,000. (Q-cancelled, Q-otherStates): answer Yes.</td></tr>
+  </table>
+  <h3>17.4 Claims</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">WC-CLM-1</td><td>Loss Type is <b>Medical Only</b> or <b>Lost Time</b>. The loss date is the injury date and must be inside the policy period (not before the effective date, not on or after expiration, not after cancellation). Injured Employee and Part of the Body are required; Lost Time also needs Days Away from Work (1 to 365).</td></tr>
+    <tr><td class="rid">WC-CLM-2</td><td>Exposures (claimant = the employee, no deductible): Medical Only creates <b>Medical</b>; Lost Time creates <b>Medical</b> and <b>Indemnity (wage replacement)</b>. A Lost Time claim with more than 30 days away is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">WC-CLM-3</td><td>Reserves, payments, approval and closing as in section 9; the first payment is not reduced by a deductible.</td></tr>
+  </table>
+
+  <h2>18. Commercial Auto (CA)</h2>
+  <p>Business vehicles and their drivers. Policy numbers start with CA. Wizard steps 3 to 5 are <b>Business</b>, <b>Vehicles and Drivers</b> (two lists on one step) and <b>Coverages</b>. Everything not stated behaves as in section 14. Cancellation reasons: Insured request, Sold vehicles, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>18.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CA-VAL-1</td><td>Qualification: hazardous materials hauled; DUI conviction of a driver in the last 5 years. Both must be answered.</td></tr>
+    <tr><td class="rid">CA-VAL-2</td><td><b>Business</b>: Business Name (prefilled), Radius of Operation Local, Intermediate or Long haul, Garaging State (CA, TX, NY, FL, IL, WA).</td></tr>
+    <tr><td class="rid">CA-VAL-3</td><td><b>Vehicles</b>: 1 to 10. VIN 17 letters and digits without I, O, Q and unique within the submission (<i>Vehicle 2: VIN is the same as Vehicle 1.</i>); Year 1981 to next year; Make, Model; Vehicle Class Light truck, Medium truck, Heavy truck or Van; Cost New 1 to 1,000,000; Gross Vehicle Weight 1,000 to 80,000 lbs.</td></tr>
+    <tr><td class="rid">CA-VAL-4</td><td><b>Drivers</b>: 1 to 10. Driver Name; Date of Birth MM/DD/YYYY (at least 16 years old on the effective date); License Number 5 to 15 letters and digits; Years Licensed 0 to 70; At-fault Accidents 0 to 9 (default 0).</td></tr>
+    <tr><td class="rid">CA-VAL-5</td><td><b>Coverages</b>: Liability (combined single limit) 300000, 500000 or 1000000 (default 500000); Collision Deductible None, 500, 1000 or 2500 (default 1000); Comprehensive Deductible None, 250, 500 or 1000 (default 500).</td></tr>
+  </table>
+  <h3>18.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">CA-RAT-1</td><td><b>Base premium</b> per vehicle for 12 months: 1,200.00. <b>Class factor</b>: Light truck 1.00, Van 1.10, Medium truck 1.35, Heavy truck 1.80. <b>Radius factor</b>: Local 1.00, Intermediate 1.20, Long haul 1.50. Term factor 1 or 0.5.</td></tr>
+    <tr><td class="rid">CA-RAT-2</td><td><b>Driver factor</b> (the highest of all drivers is used for every vehicle): 1.00 + 0.15 per at-fault accident + 0.20 if the driver is under 25 on the effective date + 0.10 if licensed less than 3 years.</td></tr>
+    <tr><td class="rid">CA-RAT-3</td><td><b>Vehicle premium</b> V = base x class x radius x driver x term. Liability = V x 60% x limit factor (300000 1.00, 500000 1.15, 1000000 1.30). Collision = V x 25% x deductible factor (500 1.00, 1000 0.85, 2500 0.70) x cost factor. Comprehensive = V x 15% x deductible factor (250 1.00, 500 0.85, 1000 0.70) x cost factor. Cost factor from Cost New: up to 30,000 is 1.00, up to 60,000 is 1.25, above 1.50. A coverage with None has no line.</td></tr>
+    <tr><td class="rid">CA-RAT-4</td><td><b>Fleet discount</b>: 1 to 2 vehicles none, 3 to 5 vehicles 5%, 6 or more 10%, on the total of the vehicle lines. Then fee, surcharge and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Intermediate radius, Liability 500000, Collision 1000, Comprehensive 500, one driver (46 years old, 20 years licensed, 1 accident: driver factor 1.15). Vehicle 1, 2020 Medium truck, cost 45,000: V = 1,200 x 1.35 x 1.20 x 1.15 = 2,235.60. Liability 2,235.60 x 0.60 x 1.15 = <b>1,542.56</b>; Collision 2,235.60 x 0.25 x 0.85 x 1.25 = <b>593.83</b>; Comprehensive 2,235.60 x 0.15 x 0.85 x 1.25 = <b>356.30</b>; vehicle total 2,492.69. With a Van (cost 35,000, total 2,031.08) and a Light truck (cost 30,000, total 1,705.68) the three vehicles give 6,229.45; fleet discount 5% = -311.47; premium 5,917.98, fee 25.00, surcharge 147.95, <b>Total Cost $6,090.93</b>.</div>
+  <h3>18.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">CA-UWR-1</td><td><b>Block Bind</b> (U-CA1-d1, d2, ...): a driver under 21 on the effective date (21 is allowed).</td></tr>
+    <tr><td class="rid">CA-UWR-2</td><td><b>Block Quote</b> (U-CA2-d1, ...): a driver with 3 or more at-fault accidents. (Q-hazmat): hazardous materials hauled (answer Yes).</td></tr>
+    <tr><td class="rid">CA-UWR-3</td><td><b>Block Bind</b> (U-CA3): at least one Heavy truck and Radius of Operation Long haul. (Q-dui): answer Yes.</td></tr>
+  </table>
+  <h3>18.4 Claims</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CA-CLM-1</td><td>Loss Type Collision, Comprehensive or Liability. Vehicle (1 to 10) and Driver (1 to 10) are required and cannot be higher than the numbers on the policy. Collision and Liability need At fault; Liability needs Injuries and Third Party Name.</td></tr>
+    <tr><td class="rid">CA-CLM-2</td><td>Collision and Comprehensive create <b>Vehicle Damage</b> with the deductible of the policy; a loss type whose coverage is None gives no coverage and no exposure. Liability creates <b>Third-Party Bodily Injury</b> (Injuries Yes, flagged for supervisor review) or <b>Third-Party Property Damage</b>, no deductible, and its reserve cannot exceed the liability limit.</td></tr>
+  </table>
+
+  <h2>19. Businessowners (BOP)</h2>
+  <p>A small business package: the property of one location and the business liability in one quote. Policy numbers start with BOP. Wizard steps 3 to 5 are <b>Business and Location</b>, <b>Buildings</b> and <b>Coverages</b>. The quote shows the <b>property part</b> (one line per building) and the <b>liability part</b> (its own line) separately, and the Rating Basis ends with the two subtotals, so a tester can check that they add up. Everything not stated behaves as in section 14.</p>
+  <h3>19.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">BOP-VAL-1</td><td>Qualification: part of the premises rented to another business; the business sells or serves alcohol. Both must be answered.</td></tr>
+    <tr><td class="rid">BOP-VAL-2</td><td><b>Business</b>: Business Name, Annual Sales (whole dollars 1 to 1,000,000,000), Years in Business 0 to 200. <b>Location</b>: address, city, ZIP 5 digits; Occupancy Office, Retail, Restaurant or Service; Cooking on the Premises Yes or No (default No); Year Built 1850 to next year; Construction Frame, Masonry or Fire Resistive; Sprinklered Yes or No; Fire Protection Class 1 to 10.</td></tr>
+    <tr><td class="rid">BOP-VAL-3</td><td><b>Buildings</b>: 1 to 3. Description, Building Limit (10,000 to 10,000,000), Business Personal Property Limit (0 to 10,000,000).</td></tr>
+    <tr><td class="rid">BOP-VAL-4</td><td><b>Coverages</b>: Business Liability Limit (each occurrence) 1000000 or 2000000 (default 1000000); Property Deductible 500, 1000 or 2500 (default 1000).</td></tr>
+  </table>
+  <h3>19.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">BOP-RAT-1</td><td><b>Property part.</b> Rate per $100 by occupancy: Office 0.10, Retail 0.13, Restaurant 0.26, Service 0.12. Construction: Frame 1.25, Masonry 1.00, Fire Resistive 0.85. Protection class: 1 to 3 0.90, 4 to 6 1.00, 7 to 10 1.15. Sprinklered Yes 0.90. Deductible: 500 1.10, 1000 1.00, 2500 0.92. Each building has a Building line and (limit above 0) a BPP line = (limit / 100) x rate x construction x protection x sprinkler x deductible x term.</td></tr>
+    <tr><td class="rid">BOP-RAT-2</td><td><b>Liability part.</b> (Annual Sales / 1000) x liability rate x limit factor x term. Liability rate per $1,000 of sales: Office 0.35, Retail 0.80, Restaurant 1.40, Service 0.65. Limit factor: 1,000,000 is 1.00, 2,000,000 is 1.30. It is one separate line.</td></tr>
+    <tr><td class="rid">BOP-RAT-3</td><td>Premium = property part + liability part (each part rounded to cents). The Rating Basis shows <i>Property part total</i> and <i>Liability part total</i>. Then fee, surcharge and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Retail, Masonry, protection class 4, no sprinklers, deductible 1000, liability 1,000,000, annual sales 600,000, one building 400,000 and BPP 100,000, 12 months. Property: 4,000 x 0.13 = <b>520.00</b> and 1,000 x 0.13 = <b>130.00</b>, part total 650.00. Liability: 600 x 0.80 = <b>480.00</b>. Premium 1,130.00, fee 25.00, surcharge 28.25, <b>Total Cost $1,183.25</b>.</div>
+  <h3>19.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">BOP-UWR-1</td><td><b>Block Bind</b> (U-BOP1): Occupancy Restaurant and Cooking on the Premises Yes. (U-BOP2): Annual Sales above 3,000,000 (exactly 3,000,000 is allowed). (U-BOP5): Years in Business below 1. (Q-rented, Q-alcohol): answer Yes.</td></tr>
+    <tr><td class="rid">BOP-UWR-2</td><td><b>Block Quote</b> (U-BOP3): Fire Protection Class 10. (U-BOP4): all building and BPP limits together above 2,500,000 (the risk is too large for a Businessowners policy).</td></tr>
+  </table>
+  <h3>19.4 Claims</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">BOP-CLM-1</td><td>Loss Type Fire, Theft, Water or Liability. Property losses need Building Affected (1 to 3, not above the number of buildings); Fire and Water offer BPP also damaged. Liability needs Injuries and Third Party Name.</td></tr>
+    <tr><td class="rid">BOP-CLM-2</td><td>Fire and Water create <b>Building Damage</b> (property deductible, once) and optionally Business Personal Property Damage; Theft creates Business Personal Property Damage (deductible). Liability creates <b>Third-Party Bodily Injury</b> (flagged for supervisor review) or <b>Third-Party Property Damage</b> under Business Liability, no deductible. Reserves are capped by the limits (building, BPP, liability).</td></tr>
+  </table>
+
+  <h2>20. Personal Umbrella (UMB)</h2>
+  <p>Extra personal liability of 1, 2 or 5 million above the underlying auto, homeowners and watercraft policies. Policy numbers start with UMB. Wizard steps 3 to 5 are <b>Underlying Policies</b>, <b>Exposure</b> and <b>Coverages</b>. Everything not stated behaves as in section 14. Cancellation reasons: Insured request, Underlying policy lapsed, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>20.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">UMB-VAL-1</td><td>Qualification: any policy cancelled or non-renewed in the last 3 years; any vehicle or property used for business. Both must be answered.</td></tr>
+    <tr><td class="rid">UMB-VAL-2</td><td><b>Underlying Policies</b>: 1 to 5. Policy Type Auto, Homeowners or Watercraft; Carrier; Policy Number 4 to 20 letters, digits or dashes; Liability Limit a whole dollar amount greater than 0.</td></tr>
+    <tr><td class="rid">UMB-VAL-3</td><td><b>Exposure</b>: Number of Drivers 1 to 20 (default 1), Homes 0 to 10, Vehicles 0 to 20, Watercraft 0 to 10, Youthful Drivers (under 25) 0 to 20 and not more than the Number of Drivers (<i>Exposure: Youthful Drivers cannot be more than the Number of Drivers.</i>).</td></tr>
+    <tr><td class="rid">UMB-VAL-4</td><td><b>Coverages</b>: Umbrella Liability Limit 1000000, 2000000 or 5000000 (default 1000000).</td></tr>
+  </table>
+  <h3>20.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">UMB-RAT-1</td><td><b>Base premium</b> for 12 months: 180.00 for the first million plus 120.00 for each additional million (1M 180.00, 2M 300.00, 5M 660.00).</td></tr>
+    <tr><td class="rid">UMB-RAT-2</td><td><b>Exposure factor</b> = 1.00 + 0.05 x drivers + 0.10 x homes + 0.04 x vehicles + 0.08 x watercraft + 0.25 x youthful drivers.</td></tr>
+    <tr><td class="rid">UMB-RAT-3</td><td><b>Premium</b> = base x exposure factor x term factor (1 or 0.5), one line. Then fee, surcharge and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> 1,000,000 limit, 2 drivers, 1 home, 2 vehicles, no watercraft, no youthful drivers, 12 months: factor 1.00 + 0.10 + 0.10 + 0.08 = 1.28; 180.00 x 1.28 = <b>230.40</b>. Fee 25.00, surcharge 5.76, <b>Total Cost $261.16</b>.</div>
+  <h3>20.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">UMB-UWR-1</td><td><b>Block Quote</b> (U-UMB1-u1, u2, ...): an underlying <b>Auto</b> policy with a liability limit below 250,000 (250,000 is allowed). One issue per underlying policy.</td></tr>
+    <tr><td class="rid">UMB-UWR-2</td><td><b>Block Quote</b> (U-UMB2-u1, ...): an underlying <b>Homeowners</b> policy with a liability limit below 300,000. Watercraft has no minimum. (Q-business): business use (answer Yes).</td></tr>
+    <tr><td class="rid">UMB-UWR-3</td><td><b>Block Bind</b> (U-UMB3): more than 2 youthful drivers (3 or more). (Q-cancelled): answer Yes.</td></tr>
+  </table>
+  <h3>20.4 Claims (the simple model)</h3>
+  <p>A single Loss Type, <b>Liability</b>. The umbrella pays only the part of the loss <b>above</b> the liability limit of the underlying policy that responds. This is modelled with the deductible: the claim asks which underlying policy is involved, and the exposure gets a deductible equal to the highest liability limit of that type on the policy. Loss Location is required (no prefill).</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">UMB-CLM-1</td><td>Underlying Policy Involved (Auto, Homeowners or Watercraft) must exist on the policy (<i>The policy has no underlying Watercraft policy.</i>). Injuries and Third Party Name are required. Every umbrella claim is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">UMB-CLM-2</td><td>One exposure: <b>Third-Party Bodily Injury</b> (Injuries Yes) or <b>Third-Party Property Damage</b> under Umbrella Liability, with the underlying limit as its deductible. A payment is reduced by the deductible left, so nothing is paid by the umbrella for a loss that stays at or under the underlying limit. A reserve cannot exceed the umbrella limit.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Underlying Auto 250,000, claim with Underlying Policy Involved Auto: exposure deductible 250,000.00. A Supervisor sets a reserve of 90,000.00 and pays a Partial of gross 270,000.00: deductible 250,000.00, net <b>20,000.00</b>, status Paid (net up to 25,000.00 is within the Supervisor's authority). The next gross payment has no deductible.</div>
+
+  <h2>21. Dwelling Fire / Landlord (DF)</h2>
+  <p>A rented house, the building only (no contents of the owner), with the fair rental value and the landlord's liability. Policy numbers start with DF. Wizard steps 3 to 5 are <b>Dwelling</b> (Location and Dwelling panels), <b>Occupancy</b> and <b>Coverages</b>. Everything not stated behaves as in section 14. Cancellation reasons: Insured request, Sold dwelling, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>21.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">DF-VAL-1</td><td>Qualification: the owner lives in the dwelling as the primary residence; property insurance on the dwelling cancelled or non-renewed in the last 3 years. Both must be answered.</td></tr>
+    <tr><td class="rid">DF-VAL-2</td><td><b>Location</b> (prefilled from the account): address, city, ZIP 5 digits. <b>Dwelling</b>: Year Built 1850 to next year; Construction Frame, Masonry or Superior; Square Feet 300 to 20,000; Roof Age 0 to 60; Replacement Cost 1 to 10,000,000; Fire Protection Class 1 to 10.</td></tr>
+    <tr><td class="rid">DF-VAL-3</td><td><b>Occupancy</b>: Occupancy Type Tenant occupied, Short-term rental or Vacant; Number of Rented Units 1 to 4 (default 1); Monthly Rent 0 to 100,000 (default 0) and greater than 0 for Tenant occupied (<i>Occupancy: Monthly Rent must be greater than 0 for a Tenant occupied dwelling.</i>); Months Vacant in the Last 12 from 0 to 12 (default 0) and at least 1 for a Vacant dwelling.</td></tr>
+    <tr><td class="rid">DF-VAL-4</td><td><b>Coverages</b>: Coverage A follows the replacement cost rounded to the nearest 1,000 until edited, and must be 80% to 125% of it. Fair Rental Value is read-only, 20% of A. Landlord Liability None, 100000 or 300000 (default 100000); All-Peril Deductible 500, 1000 or 2500 (default 1000).</td></tr>
+  </table>
+  <h3>21.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">DF-RAT-1</td><td><b>Base rate</b> per $1,000 of Coverage A for 12 months by state: CA 3.60, TX 6.50, NY 4.20, FL 9.50, IL 4.60, WA 3.20, other states 5.00.</td></tr>
+    <tr><td class="rid">DF-RAT-2</td><td><b>Factors</b>. Construction: Frame 1.20, Masonry 1.00, Superior 0.90. Roof age: up to 10 years 0.95, 11 to 20 1.00, over 20 1.20. Protection class: 1 to 3 0.90, 4 to 6 1.00, 7 to 8 1.15, 9 to 10 1.30. Occupancy: Tenant occupied 1.25, Short-term rental 1.60, Vacant 1.80. Units: 1.00 + 0.10 for each unit after the first. Deductible: 500 1.10, 1000 1.00, 2500 0.90. Term factor 1 or 0.5.</td></tr>
+    <tr><td class="rid">DF-RAT-3</td><td><b>Dwelling premium</b> = (A / 1,000) x base rate x all factors, rounded to cents. <b>Landlord liability</b> is a flat price: 100000 is 85.00, 300000 is 140.00, None has no line (times the term factor).</td></tr>
+    <tr><td class="rid">DF-RAT-4</td><td><b>Minimum premium</b> 250.00 for 12 months (125.00 for 6) on the sum of both parts; a lower sum is raised with a <i>Minimum premium adjustment</i> line. Then fee 25.00, surcharge 2.5% and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Texas, Masonry, roof 8 years, protection class 5, Tenant occupied, 1 unit, replacement cost 200,000 (A 200,000), deductible 1000, liability 100000, 12 months: 200 x 6.50 = 1,300.00; x 1.00 (Masonry) x 0.95 (roof) x 1.00 (class 5) x 1.25 (tenant) x 1.00 (unit) x 1.00 (deductible) = <b>1,543.75</b>. Landlord liability <b>85.00</b>. Premium 1,628.75, fee 25.00, surcharge 40.72 (40.71875 rounded), <b>Total Cost $1,694.47</b>. Minimum premium: replacement cost 30,000 and liability None gives 231.56, raised by 18.44 to 250.00.</div>
+  <h3>21.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">DF-UWR-1</td><td><b>Block Quote</b> (U-DF1): Vacant and Months Vacant above 6 (6 is allowed). (U-DF2): fire protection class 10. (U-DF3): Year Built before 1900. (Q-ownerOcc): the owner lives in the dwelling (answer Yes; use Homeowners).</td></tr>
+    <tr><td class="rid">DF-UWR-2</td><td><b>Block Bind</b> (U-DF4): Short-term rental. (U-DF5): Coverage A above 750,000 (exactly 750,000 is allowed). (Q-cancelled): answer Yes.</td></tr>
+  </table>
+  <h3>21.4 Claims</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">DF-CLM-1</td><td>Loss Type Fire, Vandalism, Wind/Hail or Liability. The first three offer <i>Loss of rent also claimed</i>. Liability needs Injuries and Third Party Name, and is refused when Landlord Liability is None (<i>The policy has no Landlord Liability coverage.</i>). A Liability claim with injuries is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">DF-CLM-2</td><td>Property losses create <b>Dwelling Damage</b> (Coverage A, the all-peril deductible, once) and optionally <b>Loss of Rent</b> (Fair Rental Value, no deductible). Liability creates <b>Third-Party Bodily Injury</b> or <b>Third-Party Property Damage</b> under Landlord Liability, no deductible.</td></tr>
+    <tr><td class="rid">DF-CLM-3</td><td><b>Reserve limit</b>: a reserve cannot exceed Coverage A (Dwelling Damage), 20% of A (Loss of Rent) or the liability limit: <i>The reserve exceeds the limit of the policy for this exposure (Coverage A - Dwelling: $200,000.00).</i></td></tr>
+  </table>
+
+  <h2>22. Commercial Umbrella (CU)</h2>
+  <p>Extra liability of 1, 2, 5 or 10 million for a business above its underlying general liability, commercial auto and employers liability policies. Policy numbers start with CU. Wizard steps 3 to 5 are <b>Business</b>, <b>Underlying Policies</b> and <b>Coverages</b>. Everything not stated behaves as in section 14. The claim model is the simple one of section 20.4. Cancellation reasons: Insured request, Underlying policy lapsed, Business closed, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>22.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CU-VAL-1</td><td>Qualification: any underlying or umbrella policy cancelled or non-renewed in the last 3 years; a liability claim of more than $100,000 in the last 3 years. Both must be answered.</td></tr>
+    <tr><td class="rid">CU-VAL-2</td><td><b>Business</b>: Legal Name (prefilled); Industry Office or professional, Retail, Restaurant, Manufacturing, Contractor or Transportation; Annual Revenue 1 to 1,000,000,000; Number of Employees 1 to 99,999; Years in Business 0 to 200.</td></tr>
+    <tr><td class="rid">CU-VAL-3</td><td><b>Underlying Policies</b>: 1 to 5. Policy Type General Liability, Commercial Auto or Employers Liability; Carrier; Policy Number 4 to 20 letters, digits or dashes; Each Occurrence Limit a whole dollar amount greater than 0.</td></tr>
+    <tr><td class="rid">CU-VAL-4</td><td><b>Coverages</b>: Umbrella Liability Limit 1000000, 2000000, 5000000 or 10000000 (default 1000000).</td></tr>
+  </table>
+  <h3>22.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">CU-RAT-1</td><td><b>Base premium</b> for 12 months by limit: 1M 600.00, 2M 1,000.00, 5M 2,200.00, 10M 3,450.00.</td></tr>
+    <tr><td class="rid">CU-RAT-2</td><td><b>Industry factor</b>: Office or professional 0.80, Retail 1.00, Restaurant 1.20, Manufacturing 1.40, Contractor 1.80, Transportation 2.00. <b>Revenue factor</b>: up to 1,000,000 0.90; up to 10,000,000 1.00; up to 50,000,000 1.20; above 1.50.</td></tr>
+    <tr><td class="rid">CU-RAT-3</td><td><b>Premium</b> = base x industry x revenue x term factor (1 or 0.5), one line, rounded to cents. <b>Minimum premium</b> 500.00 (250.00 for 6 months) with a <i>Minimum premium adjustment</i> line. Then fee, surcharge and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Manufacturing, revenue 12,000,000, limit 2,000,000, 12 months: 1,000.00 x 1.40 x 1.20 = <b>1,680.00</b>. Fee 25.00, surcharge 42.00, <b>Total Cost $1,747.00</b>. Minimum premium: Office or professional, revenue 500,000, limit 1,000,000 gives 600.00 x 0.80 x 0.90 = 432.00, raised by 68.00 to 500.00 (Total Cost $537.50).</div>
+  <h3>22.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">CU-UWR-1</td><td><b>Block Quote</b> (U-CU1-u1, u2, ...): an underlying General Liability or Commercial Auto policy with a limit below 1,000,000, or Employers Liability below 500,000 (the minimum itself is allowed). One issue per underlying policy.</td></tr>
+    <tr><td class="rid">CU-UWR-2</td><td><b>Block Quote</b> (U-CU2): no underlying General Liability policy in the list.</td></tr>
+    <tr><td class="rid">CU-UWR-3</td><td><b>Block Bind</b> (U-CU3): Annual Revenue above 100,000,000. (U-CU4): Contractor or Transportation with an umbrella limit of 5,000,000 or more. (U-CU5): Years in Business below 1. (Q-cancelled, Q-claims3): answer Yes.</td></tr>
+  </table>
+  <h3>22.4 Claims</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CU-CLM-1</td><td>Loss Type Bodily Injury or Property Damage. Underlying Policy Involved (General Liability, Commercial Auto or Employers Liability) must exist on the policy (<i>The policy has no underlying Commercial Auto policy.</i>); Third Party Name is required. Every umbrella claim is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">CU-CLM-2</td><td>One exposure, <b>Third-Party Bodily Injury</b> or <b>Third-Party Property Damage</b> under Umbrella Liability. Its deductible is the highest limit of that underlying type on the policy, so a payment is reduced until the underlying limit is used up. A reserve cannot exceed the umbrella limit.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Underlying General Liability 1,000,000, Bodily Injury claim with General Liability involved: deductible 1,000,000.00. A Supervisor reserves 90,000.00 and pays a Partial of gross 1,020,000.00: deductible 1,000,000.00, net <b>20,000.00</b>, Paid.</div>
+
+  <h2>23. Inland Marine (IM)</h2>
+  <p>Movable property insured item by item on a schedule: each item has a value, a class and a location of use. Policy numbers start with IM. Wizard steps 3 to 5 are <b>Insured</b>, <b>Scheduled Items</b> and <b>Coverages</b>. Everything not stated behaves as in section 14. Cancellation reasons: Insured request, Sold the equipment, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>23.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">IM-VAL-1</td><td>Qualification: a theft or damage loss of more than $10,000 in the last 3 years; any item used on or in the water or in an aircraft. Both must be answered.</td></tr>
+    <tr><td class="rid">IM-VAL-2</td><td><b>Insured</b>: Legal Name (prefilled); Type of Business Contractor, Photographer or media, Jeweler, Farm or landscaping or Other; Years in Business 0 to 200; Where the Property Is Stored Locked building, Locked vehicle or Open or unsecured (default Locked building).</td></tr>
+    <tr><td class="rid">IM-VAL-3</td><td><b>Scheduled Items</b>: 1 to 20. Description; Serial Number 3 to 30 letters, digits or dashes and unique in the schedule, not case sensitive (<i>Item 2: Serial Number is the same as Item 1.</i>); Item Class Contractors equipment, Cameras and media, Musical instruments, Jewelry and watches or Computers and electronics; Scheduled Value 100 to 500,000; Location of Use Fixed location, Job sites, In transit or Away from premises (default Fixed location).</td></tr>
+    <tr><td class="rid">IM-VAL-4</td><td><b>Coverages</b>: Valuation Actual Cash Value or Replacement Cost (default Actual Cash Value); Deductible per Loss 100, 250, 500 or 1000 (default 250); optional Rented or Borrowed Equipment (flat 150.00 for 12 months).</td></tr>
+  </table>
+  <h3>23.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">IM-RAT-1</td><td><b>Rate per $100</b> of value by class: Contractors equipment 1.80, Cameras and media 1.10, Musical instruments 0.90, Jewelry and watches 2.50, Computers and electronics 1.40. <b>Location factor</b>: Fixed location 0.80, Job sites 1.00, In transit 1.30, Away from premises 1.50.</td></tr>
+    <tr><td class="rid">IM-RAT-2</td><td><b>Policy factors</b>: Storage Locked building 1.00, Locked vehicle 1.20, Open or unsecured 1.50; Valuation Actual Cash Value 1.00, Replacement Cost 1.15; Deductible 100 1.15, 250 1.00, 500 0.92, 1000 0.85; Term factor 1 or 0.5.</td></tr>
+    <tr><td class="rid">IM-RAT-3</td><td><b>Premium of an item</b> = (value / 100) x class rate x location x storage x valuation x deductible x term, rounded to cents. One quote line per item. Rented or Borrowed Equipment is one flat line.</td></tr>
+    <tr><td class="rid">IM-RAT-4</td><td><b>Minimum premium</b> 150.00 for 12 months (75.00 for 6) on the sum of the lines, with a <i>Minimum premium adjustment</i> line. Then fee, surcharge and total as in section 14.2. The Rating Basis shows the total scheduled value.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Locked building, Actual Cash Value, deductible 250, 12 months. Item 1 Laser level set, Contractors equipment, 25,000, Job sites: 250 x 1.80 x 1.00 = <b>450.00</b>. Item 2 Camera kit, Cameras and media, 8,000, Away from premises: 80 x 1.10 x 1.50 = <b>132.00</b>. Premium 582.00, fee 25.00, surcharge 14.55, <b>Total Cost $621.55</b>. A single Guitar (Musical instruments, 1,000, Fixed location): 10 x 0.90 x 0.80 = 7.20, raised by 142.80 to the minimum 150.00. The same schedule with Locked vehicle storage gives 698.40.</div>
+  <h3>23.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">IM-UWR-1</td><td><b>Block Quote</b> (U-IM1-i1, i2, ...): an item with a value above 250,000 (250,000 is allowed). One issue per item. (Q-water): answer Yes.</td></tr>
+    <tr><td class="rid">IM-UWR-2</td><td><b>Block Bind</b> (U-IM2): total scheduled value above 1,000,000. (U-IM3): storage Open or unsecured. (U-IM4-i1, ...): a Jewelry and watches item above 25,000 with the location In transit or Away from premises. (Q-loss3): answer Yes.</td></tr>
+  </table>
+  <h3>23.4 Claims</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">IM-CLM-1</td><td>Loss Type Theft, Accidental Damage or Damage in Transit. Scheduled Item Affected (1 to 20) is required and cannot be higher than the number of items (<i>Scheduled Item Affected must be between 1 and 2 (the policy has 2 items).</i>). Theft needs a Police Report Number of 4 to 20 letters, digits or dashes. A Theft claim is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">IM-CLM-2</td><td>One exposure under Scheduled Property with the deductible per loss: <b>Theft of Item</b>, <b>Item Damage</b> or <b>Item Damage in Transit</b>. Its reserve cannot exceed the <b>scheduled value of the item</b> of the claim: <i>The reserve exceeds the limit of the policy for this exposure (Scheduled Property: $25,000.00).</i></td></tr>
+  </table>
+
+  <h2>24. Professional Liability / E&amp;O (PL)</h2>
+  <p>Claims made against a professional firm for an error in its services. The policy is <b>claims made</b>: it covers a claim made during the policy period for an error on or after the <b>retroactive date</b>. Policy numbers start with PL. Wizard steps 3 to 5 are <b>Firm</b>, <b>Claims History</b> and <b>Coverages</b>. Everything not stated behaves as in section 14. Cancellation reasons: Insured request, Firm closed, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>24.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">PL-VAL-1</td><td>Qualification: the firm knows of an error or circumstance that could lead to a claim; professional liability insurance cancelled or non-renewed in the last 3 years. Both must be answered.</td></tr>
+    <tr><td class="rid">PL-VAL-2</td><td><b>Firm</b>: Legal Name (prefilled); Profession Class from the list below; Annual Revenue 1 to 1,000,000,000; Number of Professionals 1 to 9,999; Years in Business 0 to 200; Retroactive Date MM/DD/YYYY, a real date and not after the policy effective date (<i>Firm: Retroactive Date cannot be after the policy effective date.</i>).<br>Rate per $1,000 of revenue (limit 1,000,000, deductible 5,000): Accountant 1.20; Consultant 1.50; Real estate agent 1.00; Architect or engineer 2.20; IT services 2.80; Attorney 3.40; Medical practice 6.00 (excluded).</td></tr>
+    <tr><td class="rid">PL-VAL-3</td><td><b>Claims History</b>: Claims in the Last 5 Years 0 to 20 (default 0); Largest Claim Paid 0 to 100,000,000 (default 0) and 0 when there are no claims (<i>Claims History: Largest Claim Paid must be 0 when there are no claims.</i>); Prior Professional Liability Coverage Yes or No (default Yes).</td></tr>
+    <tr><td class="rid">PL-VAL-4</td><td><b>Coverages</b>: Limit per Claim and Aggregate 500000, 1000000 or 2000000 (default 1000000); Deductible per Claim 2500, 5000 or 10000 (default 5000); optional Extended Reporting Period (flat 300.00 for 12 months).</td></tr>
+  </table>
+  <h3>24.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">PL-RAT-1</td><td><b>Limit factor</b>: 500000 0.80, 1000000 1.00, 2000000 1.45. <b>Deductible factor</b>: 2500 1.10, 5000 1.00, 10000 0.90. <b>Claims history factor</b>: 0 claims 1.00, 1 claim 1.25, 2 claims 1.60 (3 or more is not eligible, see PL-UWR-1). <b>Term factor</b> 1 or 0.5.</td></tr>
+    <tr><td class="rid">PL-RAT-2</td><td><b>Retroactive date factor</b> from the full years between the retroactive date and the effective date: 0 years 0.90, 1 to 5 years 1.00, 6 or more years 1.10 (more years of prior acts, more exposure).</td></tr>
+    <tr><td class="rid">PL-RAT-3</td><td><b>Premium</b> = (revenue / 1,000) x class rate x limit x deductible x claims history x retroactive date x term, one line, rounded to cents. The Extended Reporting Period is a flat line. <b>Minimum premium</b> 750.00 (375.00 for 6 months) with a <i>Minimum premium adjustment</i> line. Then fee, surcharge and total as in section 14.2.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Consultant, revenue 800,000, limit 2,000,000, deductible 10,000, 1 claim in the last 5 years, retroactive date 3 years before the effective date, 12 months: 800 x 1.50 = 1,200.00; x 1.45 = 1,740.00; x 0.90 = 1,566.00; x 1.25 = <b>1,957.50</b> (retroactive factor 1.00). Fee 25.00, surcharge 48.94 (48.9375 rounded), <b>Total Cost $2,031.44</b>. The same firm with a retroactive date of today: factor 0.90, premium 1,761.75; 8 years back: factor 1.10, premium 2,153.25; with the Extended Reporting Period: 2,257.50. Minimum premium: Real estate agent, revenue 100,000, limit 500,000, deductible 5,000, no claims gives 80.00, raised by 670.00 to 750.00.</div>
+  <h3>24.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">PL-UWR-1</td><td><b>Block Quote</b> (U-PL1): Profession Class Medical practice. (U-PL2): 3 or more claims in the last 5 years (2 is allowed). (Q-known): known circumstances (answer Yes).</td></tr>
+    <tr><td class="rid">PL-UWR-2</td><td><b>Block Bind</b> (U-PL3): Largest Claim Paid above 250,000. (U-PL4): Annual Revenue above 25,000,000. (U-PL5): the retroactive date is more than 10 full years before the effective date (exactly 10 is allowed). (Q-cancelled): answer Yes.</td></tr>
+  </table>
+  <h3>24.4 Claims (claims made)</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">PL-CLM-1</td><td>Loss Type Error or Omission, Breach of Contract or Negligent Advice. The Loss Date is the date the claim is made. Date of the Alleged Error (MM/DD/YYYY), Claimant Name and Form of the Claim (Demand letter or Lawsuit filed) are required. The alleged error must be <b>on or after the retroactive date</b> (<i>The alleged error (MM/DD/YYYY) is before the retroactive date (MM/DD/YYYY). The claim is not covered.</i>) and not after the Loss Date. A lawsuit is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">PL-CLM-2</td><td>Exposures: <b>Indemnity</b> under Professional Liability with the deductible per claim (taken once, from the first payment), and for a Lawsuit filed also <b>Defense Costs</b> without deductible. A reserve cannot exceed the limit; for Defense Costs it cannot exceed 25% of the limit.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Limit 2,000,000, deductible 10,000, Lawsuit filed: two exposures. A Supervisor reserves 20,000.00 on the Indemnity and pays a Partial of gross 11,000.00: deductible 10,000.00, net <b>1,000.00</b>. A reserve of 500,001.00 on the Defense Costs is refused with both the authority message and the limit message (25% of 2,000,000 is 500,000.00); a Supervisor (authority 100,000) cannot see the limit message alone because the cap is higher than the authority.</div>
+
+  <h2>25. Cyber (CY)</h2>
+  <p>Breach response, ransomware, business interruption, funds transfer fraud and cyber liability. Policy numbers start with CY. Wizard steps 3 to 5 are <b>Business</b>, <b>Security Controls</b> and <b>Coverages</b>. Everything not stated behaves as in section 14. Cancellation reasons: Insured request, Business closed, Non-payment, Underwriting reason, Fraud.</p>
+  <h3>25.1 Validation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CY-VAL-1</td><td>Qualification: a ransomware or data breach incident in the last 3 years; payment cards accepted without PCI DSS compliance. Both must be answered.</td></tr>
+    <tr><td class="rid">CY-VAL-2</td><td><b>Business</b>: Legal Name (prefilled); Industry Retail or e-commerce, Healthcare, Professional services, Manufacturing, Financial services, Education or Technology; Annual Revenue 1 to 1,000,000,000; Number of Employees 1 to 99,999; Personal Records Held 0 to 100,000,000.</td></tr>
+    <tr><td class="rid">CY-VAL-3</td><td><b>Security Controls</b> (all required): Multi-Factor Authentication All users, Admins only or None; Data Backups Offline and tested, Online only or None; EDR, Staff Security Training at Least Yearly and Sensitive Data Encrypted at Rest, each Yes or No.</td></tr>
+    <tr><td class="rid">CY-VAL-4</td><td><b>Coverages</b>: Cyber Limit (aggregate) 250000, 500000, 1000000 or 2000000 (default 500000); Deductible per Event 5000, 10000 or 25000 (default 10000); optional Social Engineering Fraud (flat 400.00 for 12 months).</td></tr>
+  </table>
+  <h3>25.2 Rating</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">CY-RAT-1</td><td><b>Base premium</b> for 12 months by limit: 250000 600.00, 500000 950.00, 1000000 1,500.00, 2000000 2,400.00. <b>Revenue factor</b>: up to 1,000,000 0.80; up to 10,000,000 1.00; up to 50,000,000 1.30; above 1.70. <b>Records factor</b>: up to 10,000 1.00; up to 100,000 1.15; up to 1,000,000 1.40; above 1.80.</td></tr>
+    <tr><td class="rid">CY-RAT-2</td><td><b>Industry factor</b>: Retail or e-commerce 1.20, Healthcare 1.50, Professional services 1.00, Manufacturing 0.95, Financial services 1.45, Education 1.15, Technology 1.10. <b>Deductible factor</b>: 5000 1.10, 10000 1.00, 25000 0.90.</td></tr>
+    <tr><td class="rid">CY-RAT-3</td><td><b>Security score</b> (0 to 10) = MFA (All users 3, Admins only 1, None 0) + backups (Offline and tested 3, Online only 1, None 0) + EDR Yes 2 + training Yes 1 + encryption Yes 1. <b>Security factor</b>: score 9 to 10 0.80, 7 to 8 0.90, 4 to 6 1.00, 2 to 3 1.25, 0 to 1 1.60.</td></tr>
+    <tr><td class="rid">CY-RAT-4</td><td><b>Premium</b> = base x revenue x records x industry x security x deductible x term (1 or 0.5), one line, rounded to cents; Social Engineering Fraud is a flat line. <b>Minimum premium</b> 500.00 (250.00 for 6 months) with a <i>Minimum premium adjustment</i> line. Then fee, surcharge and total as in section 14.2. The Rating Basis shows the score and the factor.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Professional services, revenue 8,000,000, 50,000 records, limit 1,000,000, deductible 10,000, MFA All users, backups Offline and tested, EDR Yes, training Yes, encryption No, 12 months: score 3 + 3 + 2 + 1 + 0 = 9, security factor 0.80. 1,500.00 x 1.00 (revenue) x 1.15 (records) x 1.00 (industry) x 0.80 x 1.00 = <b>1,380.00</b>. Fee 25.00, surcharge 34.50, <b>Total Cost $1,439.50</b>. With MFA None, backups Online only and no other control (score 1, factor 1.60) the premium is 2,760.00. Minimum premium: Manufacturing, revenue 500,000, 1,000 records, limit 250,000, deductible 25,000 and the controls above gives 328.32, raised by 171.68 to 500.00.</div>
+  <h3>25.3 Underwriting</h3>
+  <table>
+    <tr><th>ID</th><th>Rule</th></tr>
+    <tr><td class="rid">CY-UWR-1</td><td><b>Block Quote</b> (U-CY1): Multi-Factor Authentication None <b>and</b> Data Backups None (one of the two is not enough). (Q-pci): answer Yes.</td></tr>
+    <tr><td class="rid">CY-UWR-2</td><td><b>Block Bind</b> (U-CY2): Personal Records Held above 1,000,000 (exactly 1,000,000 is allowed). (U-CY3): Annual Revenue above 50,000,000. (U-CY4): Healthcare or Financial services with EDR No. (Q-incident): answer Yes.</td></tr>
+  </table>
+  <h3>25.4 Claims</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">CY-CLM-1</td><td>Loss Type Data Breach, Ransomware, Business Interruption or Funds Transfer Fraud. Data Breach needs Records Affected (1 to 100,000,000) and offers <i>Third-party liability claim also made</i>; Ransomware offers <i>Business income also lost</i>; Business Interruption needs Days of Downtime (1 to 365). Funds Transfer Fraud is refused when Social Engineering Fraud is not on the policy (<i>The policy has no Social Engineering Fraud coverage.</i>). A Ransomware claim, or a Data Breach with more than 10,000 records affected, is flagged for Claims Supervisor review.</td></tr>
+    <tr><td class="rid">CY-CLM-2</td><td>Exposures (claimant = the insured): Data Breach creates <b>Breach Response Costs</b> (and <b>Third-Party Liability</b>); Ransomware creates <b>Cyber Extortion</b> (and <b>Business Income Loss</b>); Business Interruption creates <b>Business Income Loss</b>; Funds Transfer Fraud creates <b>Funds Transfer Loss</b>. The deductible per event is on the first exposure only.</td></tr>
+    <tr><td class="rid">CY-CLM-3</td><td><b>Aggregate limit</b>: a reserve on any exposure cannot exceed the Cyber Limit (the aggregate across exposures is not tracked): <i>The reserve exceeds the limit of the policy for this exposure (Cyber Extortion: $1,000,000.00).</i></td></tr>
+  </table>
+
+  <h2>26. Rescission of a cancellation and rewrite (release 7, policy administration)</h2>
+  <p>Both are in the <b>Actions</b> menu of the policy file and work for every product. Rules and messages are the same in the REST API (<code>/cancellation-rescissions</code>, <code>/rewrites</code>, <code>/rewrite-decision</code>). Dates are compared with the <b>billing date</b> (today plus the Test Lab clock). Every action writes a Transactions line and an automatic note (Underwriting topic) where stated, and a document (DOC-2).</p>
+  <h3>26.1 Rescind Cancellation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">RSC-1</td><td><b>What can be rescinded.</b> (a) A cancellation dated <b>after the billing date</b> (future-dated, status Canceled but not yet effective) or (b) a <b>notice of cancellation for non-payment</b> that is pending. <i>Actions &gt; Rescind Cancellation</i> is shown for these only. Reason is required: Insured changed their mind, Payment received, Cancellation entered in error or Underwriting decision reversed.</td></tr>
+    <tr><td class="rid">RSC-2</td><td><b>Last day.</b> A cancellation can be rescinded until the <b>day before</b> the cancellation date. On the cancellation date and after it: <i>The cancellation took effect on MM/DD/YYYY and can no longer be rescinded.</i> (a non-payment cancellation: use Reinstate Policy within 30 days; otherwise Rewrite).</td></tr>
+    <tr><td class="rid">RSC-3</td><td><b>Who.</b> Producer, Underwriter or Administrator. A cancellation by the carrier (source Carrier, or reason Non-payment, or a pending notice of cancellation) can only be rescinded by an <b>Underwriter or Administrator</b> (a Producer gets <i>A carrier or non-payment cancellation can only be rescinded by an Underwriter or an Administrator.</i>). Other roles are refused.</td></tr>
+    <tr><td class="rid">RSC-4</td><td><b>Result.</b> The policy is In Force again (or the pending notice is withdrawn and the billing flags are cleared; the billing batch sends a new notice if the past-due amount is still unpaid). Transactions line <i>Rescission of cancellation effective MM/DD/YYYY (reason)</i>, a Billing account event, a note, and the document <b>Rescission notice</b>.</td></tr>
+  </table>
+  <h3>26.2 Rewrite Full Term and Rewrite New Term</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">RWR-1</td><td><b>Start.</b> <i>Actions &gt; Rewrite Full Term / Rewrite New Term</i> (shown on a Canceled policy whose cancellation is effective). Allowed for Producer, Underwriter and Administrator. Refused when the policy is not Canceled (<i>Only a Canceled policy can be rewritten. This policy is In Force.</i>), was canceled for <b>Fraud</b>, was already rewritten (<i>This policy was already rewritten as ...</i>) or renewed, or when the cancellation is not yet effective (<i>Rescind it instead of rewriting.</i>).</td></tr>
+    <tr><td class="rid">RWR-2</td><td><b>Billing rule.</b> The <b>cancellation balance owed must be zero</b> (paid by a Billing Clerk first): <i>The cancellation balance of $20.11 must be paid before the policy can be rewritten.</i> The amount is on the billing account.</td></tr>
+    <tr><td class="rid">RWR-3</td><td><b>Full Term</b> keeps the dates of the canceled policy and is allowed within <b>30 days after the cancellation date</b> (<i>Rewrite Full Term is only possible within 30 days ...</i>). It is billed <b>Pay in Full</b> (3% discount on the premium before fees). <b>New Term</b> needs a New Effective Date (MM/DD/YYYY) that is not in the past and at most 60 days ahead, a 12 month term and the payment plan of the old policy.</td></tr>
+    <tr><td class="rid">RWR-4</td><td><b>Result.</b> A <b>new policy number</b> (the next number of the product: PA0005002), status <b>Bound</b>, the data of the old policy copied, <b>re-rated</b> with the normal rating (no renewal adjustment; a rewrite of PA0005001 gives premium 480.00, fee 25.00, surcharge 12.00, <b>total $517.00</b>; billed Pay in Full: 480.00 - 14.40 discount + 25.00 + 12.00 = <b>$502.60</b>). The old policy shows <i>Rewritten as</i>, the new one <i>Rewrite of</i> and <i>Underwriting Review: Pending</i>. A risk that is not eligible (Block Quote) cannot be rewritten.</td></tr>
+    <tr><td class="rid">RWR-5</td><td><b>Underwriting review.</b> The new policy cannot be issued (<i>Actions &gt; Issue Policy</i> is refused) until an <b>Underwriter</b> chooses <i>Approve Rewrite</i> (the policy goes In Force; Transactions lines <i>Rewrite approved by underwriter</i> and <i>Policy issued</i>; document <b>Rewrite declarations</b>) or <i>Decline Rewrite</i> (a reason is required; the new policy is Withdrawn and the old policy can be rewritten again).</td></tr>
+  </table>
+
+  <h2>27. Non-renewal and producer transfer (release 7)</h2>
+  <h3>27.1 Non-renewal</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">NRN-1</td><td><b>Flag.</b> <i>Actions &gt; Flag Non-Renewal</i> by a Producer, Underwriter or Administrator on an In Force policy that is not renewed and has no renewal job open. Fields: Reason (Underwriting decision, Loss experience, Risk no longer written, Material change in risk, Producer request), Notice Date (required, MM/DD/YYYY, default 7 days after the billing date) and an optional Comment (200 characters).</td></tr>
+    <tr><td class="rid">NRN-2</td><td><b>Notice period.</b> The notice must be sent <b>at least 60 days before expiration</b>: the Notice Date cannot be after <i>expiration - 60 days</i> (<i>The latest Notice Date for this policy is MM/DD/YYYY.</i>) and cannot be in the past.</td></tr>
+    <tr><td class="rid">NRN-3</td><td><b>Status.</b> The policy stays <b>In Force</b> (coverage continues to expiration) and <b>Renewal Status</b> shows <b>Non-renewing</b> with a banner. A Transactions line, a note and the document <b>Notice of non-renewal</b> are created. A policy that is already non-renewing cannot be flagged again.</td></tr>
+    <tr><td class="rid">NRN-4</td><td><b>Renewal refused.</b> <i>Actions &gt; Renew Policy</i> (and the REST renewal, and issuing a renewal job) is refused: <i>The policy is non-renewing (notice date ..., reason). Withdraw the non-renewal first.</i> The policy no longer appears as a renewal activity.</td></tr>
+    <tr><td class="rid">NRN-5</td><td><b>Undo.</b> <i>Actions &gt; Withdraw Non-Renewal</i> (confirmation) is possible <b>before the Notice Date</b>. On the Notice Date and after it the notice is sent: <i>The notice of non-renewal was sent on MM/DD/YYYY and can no longer be withdrawn.</i> Withdrawing writes a Transactions line and the document <b>Non-renewal withdrawal letter</b>.</td></tr>
+  </table>
+  <h3>27.2 Producer transfer</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">PRD-1</td><td><b>Who.</b> <i>Actions &gt; Transfer Producer</i> is allowed for <b>Underwriter and Administrator</b> only (others: <i>Only an Underwriter or an Administrator can transfer a producer code.</i>). A Withdrawn policy cannot be transferred.</td></tr>
+    <tr><td class="rid">PRD-2</td><td><b>Fields.</b> New Producer Code (Northwind Insurance Agency NW-001, Lakeside Brokers LB-114 or Direct Sales DS-000; the API accepts the code or the full name), Apply To (<i>This policy only</i> or <i>All policies of the account</i>) and Reason (required). The new code must differ from the current one.</td></tr>
+    <tr><td class="rid">PRD-3</td><td><b>Result.</b> The policy (or every non-withdrawn policy of the account) shows the new Producer in the Summary; a Transactions line <i>Producer transferred from X to Y (reason)</i> on each policy, a note, and the document <b>Producer transfer letter</b>. Scope account also stores the producer on the account: the next new submission of that account starts with it.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> PA0005001 expires on 11/04/2027 (policy effective 11/04/2026). Latest Notice Date = 11/04/2027 minus 60 days = <b>09/05/2027</b>. A Notice Date of 09/05/2027 is accepted, 09/06/2027 is refused. With the notice on 07/01/2027 the policy can be un-flagged until 06/30/2027; on 07/01/2027 the withdrawal is refused.</div>
+
+  <h2>28. Premium audit (release 7)</h2>
+  <p>A Workers' Compensation premium is an <b>estimate</b> until the audit of the actual payroll; General Liability offers an <b>optional</b> audit of the classes rated on Sales. The policy status stays In Force.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">AUD-1</td><td><b>Start.</b> <i>Actions &gt; Start Audit</i> (Underwriter or Administrator) for a Workers' Compensation or General Liability policy that is In Force and <b>on or after its expiration date</b> (<i>The policy has not expired. A premium audit can start on or after the expiration date (...)</i>). One audit per policy (<i>already open</i> / <i>already complete</i>). A General Liability policy with no class rated on Sales cannot be audited. After the expiration a Workers' Compensation policy shows the banner <i>Premium audit required</i>. Audit status <b>Open</b>.</td></tr>
+    <tr><td class="rid">AUD-2</td><td><b>Audited classes.</b> Workers' Compensation: every class code, on payroll. General Liability: the classes with Exposure Base Sales. Each row shows the estimated amount; the user enters the <b>actual</b> amount: a whole dollar amount from 0 to 1,000,000,000 (<i>Class 2: Actual Payroll is required.</i>). Calculate shows a preview; Save keeps an Open draft.</td></tr>
+    <tr><td class="rid">AUD-3</td><td><b>Final premium</b> = the normal rating of the policy data with the actual amounts (same rates, modifier, minimum premium and expense constant, section 17.2 or 16.2). <b>Difference</b> = final premium - current premium before fees; <b>surcharge</b> 2.5% of the difference; <b>total</b> = difference + surcharge (no policy fee). Positive = <b>additional premium</b>, negative = <b>return premium</b>.</td></tr>
+    <tr><td class="rid">AUD-4</td><td><b>Complete Audit</b> (after confirmation) sets the audit status <b>Complete</b>, replaces the premium before fees by the final premium and adds the total to the policy premium. An additional premium becomes an invoice <i>Premium audit additional premium</i> billed at once; a return premium becomes a <b>credit</b> on the billing account (it reduces the open balance; any excess is a credit balance). Transactions line, billing event and the document <b>Premium audit statement</b>. An audit cannot be completed twice.</td></tr>
+    <tr><td class="rid">AUD-5</td><td>The <b>Premium Audit</b> panel of the policy file shows status, type (Required / Optional), estimated and final premium and the result.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> WC policy, modifier 1.00: Clerical office 8810 payroll 400,000 at rate 0.25 = 1,000.00; Plumbing 5183 payroll 150,000 at 4.20 = 6,300.00; expense constant 160.00: premium before fees <b>7,460.00</b> (fee 25.00, surcharge 186.50, total 7,671.50). <b>Audit, actual payroll 440,000 and 120,000:</b> 1,100.00 + 5,040.00 + 160.00 = <b>6,300.00</b>; difference -1,160.00; surcharge -29.00; <b>return premium $1,189.00</b> (credit); policy total 7,671.50 - 1,189.00 = <b>6,482.50</b>. <b>Actual 400,000 and 200,000:</b> 1,000.00 + 8,400.00 + 160.00 = 9,560.00; difference +2,100.00; surcharge 52.50; <b>additional premium $2,152.50</b> (invoice). <b>Minimum premium:</b> Clerical only, estimated payroll 200,000 (premium 910.00 = minimum 750.00 + 160.00); actual payroll 100,000 would be 250.00, raised to the minimum: final premium 910.00, difference 0.00, no invoice and no credit.</div>
+
+  <h2>29. Reinsurance (release 7) - a TRAINING SIMPLIFICATION</h2>
+  <p><b>This is a simplified model for testing, not actuarial or accounting practice.</b> Reinsurance moves part of the premium and of the claims of a policy to other companies. Real treaties have many more terms (reinstatements, commissions, aggregates, occurrence definitions, bordereaux). Here everything is <b>derived on the screen from the policy premium and the claim payments</b>, so it follows every issue, change, audit, cancellation and claim payment. Visible to Underwriter and Administrator (and, on the claim file, to the Claims Supervisor). The page is <i>Administration &gt; Reinsurance</i>; REST: <code>/reinsurance/treaties</code>, <code>/reinsurance/report</code>, <code>/policies/{number}/reinsurance</code>, <code>/claims/{number}/reinsurance</code>, <code>/policies/{number}/facultative-cessions</code>.</p>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">RE-1</td><td><b>Treaties per product.</b> Each product has a <b>quota share</b> (percent of premium and of loss ceded) and an <b>excess of loss</b> (XoL) treaty with a <b>retention</b>, a <b>limit</b> ("limit xs retention", per claim) and an <b>XoL rate</b> (percent of the premium). The <b>facultative threshold</b> = retention + limit (the capacity of the treaties). Defaults below. Only the <b>Administrator</b> changes a treaty (Quota Share 0 to 80 whole %, Retention and Limit whole dollars from 10,000 to 100,000,000, XoL rate 0 to 10 % with 2 decimals; refused otherwise); Underwriter sees the page read-only.</td></tr>
+    <tr><td class="rid">RE-2</td><td><b>Ceded premium</b> of a policy (In Force, or Canceled) on the base = premium before fees (minus the refund of a canceled policy): <b>quota share premium</b> = base x quota share %; <b>XoL premium</b> = base x XoL rate %; <b>facultative premium</b> = base x facultative % (approved cessions only); <b>retained premium</b> = base - all ceded premium. A Bound policy cedes nothing until it is issued. The <b>Reinsurance</b> panel of the policy file shows each line.</td></tr>
+    <tr><td class="rid">RE-3</td><td><b>Ceded claim recovery</b> of a claim, on the amount <b>paid</b> (and, as an expectation, on the reserve): in this order: (1) <b>facultative</b> recovery = loss x facultative %; (2) <b>excess of loss</b> recovery = min(limit, max(0, loss after facultative - retention)); (3) <b>quota share</b> recovery = quota share % x what is left. <b>Total recovery</b> = (1) + (2) + (3); <b>retained loss</b> = loss - total recovery. The <b>Reinsurance Recovery</b> panel of the claim file and the report show it.</td></tr>
+    <tr><td class="rid">RE-4</td><td><b>Facultative cession.</b> <i>Actions &gt; Facultative Cession</i> (Producer, Underwriter, Administrator; In Force or Bound policy). Needs an Exposure (sum insured or limit) <b>above the facultative threshold</b> of the product (<i>The exposure of $... is not above the facultative threshold of $...</i>), a Cession % (whole 1 to 90) and a Reinsurer (Atlas Re, Northern Star Re or Meridian Re). Status <b>Requested</b> (nothing is ceded yet); an <b>Underwriter</b> approves (Approved, document <b>Facultative certificate</b>) or declines (reason required; Declined, a new request is possible). One Requested or Approved cession per policy.</td></tr>
+    <tr><td class="rid">RE-5</td><td><b>Report.</b> <i>Administration &gt; Reinsurance</i> (Administrator, Underwriter): treaties by product, ceded premium by product (policies, base, quota share, XoL, facultative, total ceded, retained, claims paid, recovery) with a total row, and every claim with its recovery. Total ceded = quota share + XoL + facultative; base = ceded + retained. Other roles: <i>Access denied</i>.</td></tr>
+  </table>
+  <table>
+    <tr><th>Product</th><th>Quota share</th><th>XoL retention</th><th>XoL limit</th><th>XoL rate</th><th>Facultative threshold</th></tr>
+    <tr><td>Personal Auto</td><td>20 %</td><td>100,000</td><td>400,000</td><td>1.5 %</td><td>500,000</td></tr>
+    <tr><td>Workers' Compensation</td><td>25 %</td><td>500,000</td><td>1,500,000</td><td>3 %</td><td>2,000,000</td></tr>
+    <tr><td>Commercial Umbrella</td><td>40 %</td><td>500,000</td><td>2,000,000</td><td>2.5 %</td><td>2,500,000</td></tr>
+    <tr><td>Cyber</td><td>50 %</td><td>500,000</td><td>1,500,000</td><td>2.5 %</td><td>2,000,000</td></tr>
+    <tr><td>All other products (Homeowners, Commercial Property, General Liability, Commercial Auto, Businessowners, Personal Umbrella, Dwelling Fire, Inland Marine, Professional Liability)</td><td>30 %</td><td>250,000</td><td>750,000</td><td>2 %</td><td>1,000,000</td></tr>
+  </table>
+  <div class="tip"><b>Worked examples.</b> <b>Premium:</b> PA0005001, premium before fees 480.00: quota share 20% = <b>96.00</b>, XoL 1.5% = <b>7.20</b>, total ceded <b>103.20</b>, retained <b>376.80</b>. The WC policy of section 28 (7,460.00): 25% = 1,865.00, 3% = 223.80, ceded 2,088.80, retained 5,371.20; after the audit (6,300.00): 1,575.00 + 189.00 = 1,764.00. <b>Facultative premium:</b> 40% of 480.00 = 192.00, so PA0005001 cedes 96.00 + 7.20 + 192.00 = <b>295.20</b> and retains 184.80. <b>Loss, Homeowners</b> (30%, 750,000 xs 250,000), loss 500,000: XoL = min(750,000, 500,000 - 250,000) = 250,000; quota share 30% of the remaining 250,000 = 75,000; recovery <b>325,000</b>; retained <b>175,000</b>. With a 40% facultative cession and a loss of 700,000: facultative 280,000; left 420,000; XoL 170,000; left 250,000; quota share 75,000; recovery <b>525,000</b>; retained <b>175,000</b>. <b>Loss, Personal Auto</b> (20%): net payment 5,500.00 on the seeded claim CL0007001 (after the supervisor approves it): XoL 0, quota share <b>1,100.00</b>, retained 4,400.00; on its reserve of 7,500.00 the expected recovery is 1,500.00. With the treaty changed to 40,000 xs 15,000 and a net paid loss of 20,000.00: XoL 5,000.00, quota share 20% of 15,000 = 3,000.00, recovery <b>8,000.00</b>, retained <b>12,000.00</b>; with a 40% facultative cession: 8,000.00 + 0.00 (12,000.00 is below the retention) + 2,400.00 = <b>10,400.00</b>, retained 9,600.00.</div>
+  <h3>DOC-2 Documents of release 7</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">DOC-2</td><td>In addition to DOC-1 the Documents panel lists, made from the Transactions lines: <b>Rescission notice</b> (a rescission), <b>Rewrite declarations</b> (an approved rewrite), <b>Notice of non-renewal</b> and <b>Non-renewal withdrawal letter</b>, <b>Premium audit statement</b> (a completed audit), <b>Producer transfer letter</b> and <b>Facultative certificate</b> (an approved cession). Type Notice, Rewrite, Audit or Reinsurance; status Final; the tab title shows the count.</td></tr>
+  </table>
+
+  <h2>30. Claims: reopen, SIU fraud hold, vendors, activities and search</h2>
+  <p>These rules extend section 9. They are reached from the claim file (<b>Actions</b> menu and the panels below the payments). Simplified rules are marked <i>Training simplification</i>: a real claims system has more cases. Who may do what:</p>
+  <table>
+    <tr><th>Action</th><th>Adjuster</th><th>Claims Supervisor</th><th>Administrator</th><th>Others</th></tr>
+    <tr><td>Reopen a closed claim</td><td>no</td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td>Refer to SIU, assign or release a vendor, create an activity</td><td>yes</td><td>yes</td><td>no</td><td>no</td></tr>
+    <tr><td>Decide an SIU referral</td><td>no</td><td>yes (not its own referral)</td><td>yes</td><td>no</td></tr>
+    <tr><td>Complete an activity</td><td>only its own role</td><td>yes</td><td>no</td><td>no</td></tr>
+  </table>
+  <h3>30.1 Reopen a closed claim</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">REO-1</td><td>Actions &gt; Reopen Claim opens a screen (it no longer reopens at once). Only a <b>Closed</b> claim can be reopened and only a <b>Claims Supervisor</b> can submit it (refines CLS-3 and ROL-6).</td></tr>
+    <tr><td class="rid">REO-2</td><td>Required: <b>Reopen Reason</b> (New information received, Supplemental damage found, Payment error, Litigation filed, Subrogation or salvage opportunity), <b>Explanation</b> (10+ characters), <b>Exposure to Reopen</b> (default 1) and <b>Additional Reserve</b> (a dollar amount above 0, at most 2 decimals).</td></tr>
+    <tr><td class="rid">REO-3</td><td><b>Reserve reset.</b> The chosen exposure opens again with reserve = amount paid + additional reserve, so the remaining reserve equals the additional reserve. The other exposures stay closed. The additional reserve follows RES-2 (Supervisor authority $100,000.00) and the policy limit rule of the line of business.</td></tr>
+    <tr><td class="rid">REO-4</td><td>A claim can be reopened <b>at most 2 times</b>. A claim closed more than 365 days ago cannot be reopened. The history shows <i>Claim reopened (n of 2)</i>, the claim gets a note with the reason and the Financials show <i>Times reopened</i>.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Claim CL0007001 after the Supervisor approved the $5,500.00 payment: reserve 7,500.00, paid 5,500.00. The exposure is closed (reserve becomes 5,500.00) and the claim is closed. The Supervisor reopens it: reason Supplemental damage found, additional reserve <b>1,500.00</b>. The reserve of exposure 1 is 5,500.00 + 1,500.00 = <b>7,000.00</b>, Remaining Reserve <b>1,500.00</b>, Times reopened 1 of 2. Reopening with 0.00, with 100,000.01 (above the authority) or as an Adjuster is refused; a third reopen is refused.</div>
+  <h3>30.2 SIU referral (fraud hold)</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">SIU-1</td><td>An Adjuster or Supervisor refers an <b>Open</b> claim to SIU (Special Investigation Unit): <b>Referral Reason</b> (Inconsistent statements, Loss soon after policy start, Staged loss indicators, Inflated damages, Prior similar claims, Other) and <b>Description</b> (10+ characters) are required. Only one referral can be open at a time; after Confirmed no new referral is possible.</td></tr>
+    <tr><td class="rid">SIU-2</td><td><b>While the referral is Open</b>: a new payment is refused, a payment waiting for approval cannot be approved and the claim cannot be closed (the message lists the SIU blocker with the other blockers). Reserves can still be changed. The claim file shows an <i>SIU hold</i> banner and the claim lists a red <i>SIU</i> flag.</td></tr>
+    <tr><td class="rid">SIU-3</td><td>A <b>Claims Supervisor or Administrator</b> decides with <b>Decision</b> Cleared or Confirmed and a <b>Decision Note</b> (10+ characters). The person who made the referral cannot decide it (a Supervisor who referred needs the Administrator).</td></tr>
+    <tr><td class="rid">SIU-4</td><td><b>Cleared</b>: payments are allowed again; the claim may be referred again later. <b>Confirmed</b>: payments waiting for approval are rejected (their deductible is given back) and payments stay blocked for good.</td></tr>
+    <tr><td class="rid">SIU-5</td><td>The referral screen shows red flags found by the system. <i>Training simplification:</i> the only automatic red flags are a loss 0 to 30 days after the policy effective date and a reopened claim.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> CL0007001 (payment of 5,500.00 waiting). The Adjuster refers it (Inflated damages). New payment of 100.00: refused. The Supervisor tries to approve the 5,500.00 payment: refused. The Supervisor decides Cleared with a note: the approval and new payments work again. If the Supervisor <i>refers</i> the claim, only admin1 can decide it.</div>
+  <h3>30.3 Vendors</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">VEN-1</td><td>Vendors come from a fixed list: V-101 Capital City Auto Body, V-102 Lone Star Collision, V-103 Budget Body Works (<b>no W-9</b>) and V-104 Quick Fix Glass (<b>Suspended</b>), all Repair Shops; V-201 Precision Appraisals LLC and V-202 Summit Loss Appraisers (Appraisers); V-301 Harbor and Pike Law and V-302 Redwood Defense Group (Attorneys); V-401 Austin Family Clinic and V-402 Riverside Orthopedics (Medical Providers).</td></tr>
+    <tr><td class="rid">VEN-2</td><td>Actions &gt; Assign Vendor: the claim must be Open; the vendor must exist and be Approved (a Suspended vendor is refused); the vendor is assigned to the whole claim or to one exposure; the same vendor cannot be assigned twice to the same exposure or to the whole claim; at most <b>5 active vendors</b> per claim; a Repair Shop cannot be assigned to an injury exposure and a Medical Provider only to an injury exposure (a type containing Bodily, Injury or Medical).</td></tr>
+    <tr><td class="rid">VEN-3</td><td><b>Vendor payee.</b> The New Payment screen offers the active vendors of the exposure in <i>Vendor Payee</i>. The vendor then becomes the payee. The payment is refused when the assignment was released, belongs to another exposure, the vendor is Suspended or has <b>no W-9 on file</b>. The Vendors panel shows what was paid to each vendor.</td></tr>
+    <tr><td class="rid">VEN-4</td><td>A vendor assignment can be released (history entry); a released vendor cannot be paid.</td></tr>
+  </table>
+  <h3>30.4 Claim activities and claims search</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">ACT-1</td><td>Actions &gt; New Activity: <b>Subject</b> (3 to 80 characters), <b>Due Date</b> (not in the past, at most 365 days ahead), <b>Assigned To</b> (Adjuster or Claims Supervisor) and <b>Priority</b> (Normal or High) are required.</td></tr>
+    <tr><td class="rid">ACT-2</td><td>An activity is completed by the role it is assigned to or by a Claims Supervisor. A completed activity cannot be completed again.</td></tr>
+    <tr><td class="rid">ACT-3</td><td><b>Automatic activities</b> (no record is created, they follow the claim state): Decide SIU referral (Supervisor), Approve litigation settlement (Supervisor), Send subrogation demand (Adjuster, file Open), Sell salvage (Adjuster, item not sold). The Desktop <i>My Activities</i> lists the open manual and automatic activities of the role of the user; the Administrator sees open SIU referrals and disbursements to approve (section 32).</td></tr>
+    <tr><td class="rid">SRC-1</td><td>The Claim Search has three more filters: <b>Litigation active</b> (Yes or No), <b>SIU referral</b> (None, Open, Cleared, Confirmed) and <b>Subrogation</b> (None, Open, In Recovery, Recovered, Closed); they combine with Claim Number and Status. The result and the Desktop claim lists show a <i>Flags</i> column (SIU, FRAUD, LIT, SUBRO).</td></tr>
+    <tr><td class="rid">API-7</td><td>All of 30.1 to 30.4 are available through the API (list at the top of <code>scripts/insurecore-claims-api.mjs</code>): <code>POST /claims/{number}/reopen</code>, <code>/siu-referral</code>, <code>/siu-referral/decision</code>, <code>/vendors</code>, <code>/activities</code>, <code>GET /vendors</code>, <code>GET /claims?litigation=&amp;siu=&amp;subrogation=</code>, <code>POST /claims/{number}/exposures/{n}/closure</code> and <code>vendorAssignmentId</code> on a payment. The claim shows <code>netPaid</code>, <code>netIncurred</code>, <code>siu</code>, <code>vendors</code>, <code>activities</code>. Role refusals are 403, a claim in the wrong state is 409 (NOT_CLOSED, CLAIM_CLOSED), rule violations are 422.</td></tr>
+  </table>
+
+  <h2>31. Claims: subrogation, salvage and litigation</h2>
+  <p>Money that comes back to the insurer and legal costs. Definitions used here (<i>Training simplification:</i> one definition for all lines): <b>Net paid = Total Paid - salvage received - subrogation recovered</b>; <b>Outstanding reserve</b> = reserve - paid on the open exposures; <b>Net incurred = Net paid + outstanding reserve</b>; <b>Gross incurred = Total Paid + outstanding reserve</b>. They are shown in the Financials panel and in the API claim.</p>
+  <h3>31.1 Subrogation (recovery from a third party)</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">SUB-1</td><td>Actions &gt; Open Subrogation (Adjuster or Supervisor). The claim needs a <b>paid</b> payment. Required: <b>Responsible Party</b> (3+ characters), <b>Basis of Recovery</b> (Other driver at fault, Product defect, Contractor negligence, Property owner negligence, Other) and <b>Target Amount</b> (above 0, at most the <b>gross</b> amount paid: net payments plus the deductible applied). Party Insurer is optional. One subrogation file per claim.</td></tr>
+    <tr><td class="rid">SUB-2</td><td>Status: <b>Open</b> (file opened) &gt; <b>In Recovery</b> (after <i>Send Demand</i> or after the first recovery) &gt; <b>Recovered</b> (recovered = target) &gt; <b>Closed</b>.</td></tr>
+    <tr><td class="rid">SUB-3</td><td><b>Record Recovery</b> (file Open or In Recovery): amount above 0 and not above the outstanding target (target - recovered), Method (Check, ACH, Arbitration award, Offset against another claim), Date Received (not in the future), Reference optional.</td></tr>
+    <tr><td class="rid">SUB-4</td><td><b>Close File</b> with a reason (Recovered in full, Settled for less, Uncollectible, Statute of limitations). <i>Recovered in full</i> only when recovered = target, and then no other reason is accepted. Closing for less than the target needs a <b>Claims Supervisor</b>. A closed file accepts no more recoveries.</td></tr>
+    <tr><td class="rid">SUB-5</td><td>Every recovery reduces <b>net paid</b> and <b>net incurred</b> by its amount; the history and the claim notes record it.</td></tr>
+  </table>
+  <h3>31.2 Salvage</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">SAL-1</td><td>Actions &gt; Record Salvage on an Open claim: <b>Exposure</b> (must be a property damage exposure, a type containing <i>Damage</i>: Vehicle Damage, Dwelling Damage, Building Damage, ...; Bodily Injury, Loss of Use, Business Income Loss, Indemnity and the like are refused), <b>Description</b> (3+ characters) and <b>Estimated Value</b> (above 0).</td></tr>
+    <tr><td class="rid">SAL-2</td><td><b>Record Sale</b>: Amount Received (above 0), Buyer (3+ characters), Date Received (not in the future). An item is sold once. The salvage received on an exposure (all items together) cannot be more than the amount <b>paid</b> on that exposure.</td></tr>
+    <tr><td class="rid">SAL-3</td><td>The amount received reduces <b>net paid</b> and <b>net incurred</b> (SUB-5 definitions). The status of the item is Identified or Sold.</td></tr>
+  </table>
+  <h3>31.3 Litigation</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">LIT-1</td><td>Actions &gt; Flag Litigation on an Open claim (one litigation file per claim): <b>Defense Attorney</b> (3+ characters), <b>Case Number</b> (4 to 20 letters, digits or hyphens, stored in capitals), Court optional and <b>Legal Reserve</b> (0 or more). The legal reserve is an <b>expense reserve shown apart</b> from the indemnity reserve and limited by the reserve authority of the role (Adjuster $10,000.00, Supervisor $100,000.00). The claim is flagged for Supervisor review.</td></tr>
+    <tr><td class="rid">LIT-2</td><td>While the litigation is <b>Active</b> the claim cannot be closed (the message says so). <i>Change Legal Reserve</i> follows the same authority.</td></tr>
+    <tr><td class="rid">LIT-3</td><td><b>Settlement.</b> Request Settlement: amount above 0 and at most $100,000.00 (more is refused: refer it to the home office), Settlement Basis (10+ characters), one request at a time. An <b>Adjuster</b> request <b>above $10,000.00</b> is <b>Pending Approval</b>; up to and including $10,000.00, or any request by a Supervisor, is Approved at once and the litigation becomes <b>Settled</b>. <i>Training simplification:</i> the settlement does not create a payment; pay it with a normal payment.</td></tr>
+    <tr><td class="rid">LIT-4</td><td>Only a Claims Supervisor can approve or reject a pending settlement (rejecting needs a reason of 10+ characters). Approve: litigation Settled. Reject: litigation stays Active. <b>Dismiss Litigation</b> (suit withdrawn) is possible when no settlement is pending: status Dismissed.</td></tr>
+    <tr><td class="rid">API-8</td><td><code>POST /claims/{number}/subrogation</code>, <code>/subrogation/demand</code>, <code>/subrogation/recoveries</code>, <code>/subrogation/closure</code>, <code>/salvage</code>, <code>/salvage/{id}/sale</code>, <code>/litigation</code>, <code>PUT /litigation/legal-reserve</code>, <code>/litigation/settlements</code> (+ <code>/decision</code>) and <code>/litigation/dismissal</code>.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Claim CL0007001: reserve 7,500.00, payment of 6,000.00 gross (deductible 500.00, net 5,500.00) approved. Total Paid 5,500.00, outstanding reserve 2,000.00, gross incurred 7,500.00, net incurred 7,500.00. Subrogation against Zed Insurance with target <b>6,000.00</b> (the gross paid; 6,000.01 is refused), then a recovery of <b>2,000.00</b>: status In Recovery, net paid 3,500.00, net incurred 5,500.00. Salvage: the wreck is sold for <b>1,200.00</b> (the limit is the 5,500.00 paid): net paid 5,500.00 - 2,000.00 - 1,200.00 = <b>2,300.00</b>, net incurred 2,300.00 + 2,000.00 = <b>4,300.00</b>. A recovery of 4,000.01 (more than the outstanding target 4,000.00) is refused. Litigation: an Adjuster requests a settlement of <b>10,000.00</b>: Approved at once; <b>10,000.01</b>: Pending Approval until the Supervisor decides.</div>
+
+  <h2>32. Billing: write-off, producer commission and disbursement</h2>
+  <p>Billing actions are in the <b>Actions</b> menu of the billing account. Money rules follow section 10. Roles: write-off Billing Clerk (up to $50.00) or Administrator (up to $500.00); disbursement is created by the Billing Clerk and approved above $500.00 by the Administrator; the Producer commission statement is visible to every role.</p>
+  <h3>32.1 Write-off of a past-due balance</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">WOF-1</td><td>Actions &gt; Write Off Balance. The base is the <b>past-due balance</b> (for a canceled policy the cancellation balance owed). Without a past-due balance nothing can be written off. Required: <b>Write-off Amount</b> (above 0, at most 2 decimals, at most the past-due balance) and <b>Reason</b> (Small balance, Uncollectible, Billing error, Customer goodwill).</td></tr>
+    <tr><td class="rid">WOF-2</td><td><b>Authority:</b> a Billing Clerk writes off up to and including <b>$50.00</b> at a time; an Administrator up to <b>$500.00</b>; above that the message says to send the account to collections (section 33). Other roles are refused.</td></tr>
+    <tr><td class="rid">WOF-3</td><td>A write-off is <b>not a payment</b>: it reduces the past-due balance (oldest invoice first) but Total Paid does not change, it is listed in <i>Write-offs</i>, written in the account history and the policy history, and a note is added. No commission is earned on a written-off amount (COM-3).</td></tr>
+    <tr><td class="rid">WOF-4</td><td>An account that is in collections cannot be written off (recall it first).</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Policy PA0005001, billing date moved to the day after the due date of invoice 2 (<b>$40.60</b>, unpaid): the invoice is Past Due. The Clerk writes off 40.60 (reason Small balance): past due 0.00, account state Current, Total Paid unchanged. A write-off of 50.01 by the Clerk is refused ("exceeds your authority of $50.00"); the Administrator can write off 50.01 up to 500.00 (never more than the past-due balance).</div>
+  <h3>32.2 Producer commission</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">COM-1</td><td><b>Rate per product</b> (percent of the premium of the invoice, not of installment fees): Personal Auto 10, Homeowners 12, Commercial Property 12.5, General Liability 10, Workers' Compensation 8, Commercial Auto 10, Businessowners 14, Personal Umbrella 15, Dwelling Fire 12, Commercial Umbrella 12, Inland Marine 12, Professional Liability 15, Cyber 15. Policies placed with the producer <b>Direct Sales (DS-000)</b> earn <b>0%</b>.</td></tr>
+    <tr><td class="rid">COM-2</td><td>The billing account has a <b>Commission Statement</b> panel: producer, product, rate, a line per premium (and Change) invoice and the totals. Commission of an invoice = rate x invoice premium x the <b>share of the invoice that is paid</b> (cash applied to it: payments are applied oldest billed invoice first, like PMT-3; reversed payments and write-offs earn nothing). Void invoices have no line.</td></tr>
+    <tr><td class="rid">COM-3</td><td>A reversed payment reduces the earned commission again; a write-off earns none; a policy change invoice earns commission on its premium.</td></tr>
+    <tr><td class="rid">COM-4</td><td><b>Cancellation chargeback.</b> When the policy is canceled, the commission on the unearned premium is returned: chargeback = rate x unearned premium (the refund base of the cancellation, before the short-rate penalty), never more than the commission earned. Net commission = earned - chargeback. The statement shows both.</td></tr>
+    <tr><td class="rid">API-9</td><td><code>GET /commission-rates</code> (the 13 rates), <code>GET /policies/{number}/commission</code> (rate, earned, chargeback, net, lines) and <code>commission</code> in the billing view.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Policy PA0005001-like: total cost $517.00, Monthly, premium parts 103.40 + 11 x 37.60 = <b>517.00</b>. Commission at 10%: the paid down payment gives 10% x 103.40 = <b>10.34</b>; with every invoice paid 10% x 517.00 = <b>51.70</b> (10.34 + 11 x 3.76). If the policy is canceled by the insured on the effective date, the unearned premium is the premium before fees, 480.00: chargeback 10% x 480.00 = <b>48.00</b>, net commission 51.70 - 48.00 = <b>3.70</b>. Homeowners at 12%, Commercial Property at 12.5%: the same method with their rate.</div>
+  <h3>32.3 Disbursement (refund check)</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">DSB-1</td><td>Actions &gt; New Disbursement (Billing Clerk): <b>Amount</b> (at least <b>$5.00</b>, at most the <b>available credit</b> = credit balance - disbursements waiting for approval), <b>Payee</b> (3+ characters), <b>Method</b> (Check or ACH), <b>Reason</b> (Overpayment, Return premium after cancellation, Return premium after policy change, Other). A credit under $5.00 stays on the account. This is separate from the simple <i>Issue Refund</i> of PMT-6.</td></tr>
+    <tr><td class="rid">DSB-2</td><td>Up to and including <b>$500.00</b> the disbursement is <b>Issued</b> at once with a reference (CHK or ACH + 6 digits) and the credit balance drops by the amount. Above $500.00 it is <b>Pending Approval</b>: the credit does not drop yet but the amount is not available for another disbursement.</td></tr>
+    <tr><td class="rid">DSB-3</td><td>Only an <b>Administrator</b> approves (status Issued) or rejects (status Rejected, a reason of 5+ characters is required). The Desktop activities of the Administrator list the pending disbursements.</td></tr>
+    <tr><td class="rid">DSB-4</td><td><b>Void</b>: an Issued disbursement can be voided with a reason of 5+ characters (status Voided); the credit comes back. A Billing Clerk can void only on the billing date it was issued; later only an Administrator.</td></tr>
+    <tr><td class="rid">API-10</td><td><code>POST|GET /policies/{number}/disbursements</code>, <code>POST .../disbursements/{id}/decision</code>, <code>POST .../disbursements/{id}/void</code>, <code>POST /policies/{number}/write-offs</code>.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> A $2,550.00 payment on a $550.00 account gives a credit balance of <b>2,000.00</b>. Disbursement 4.99: refused (minimum 5.00). 100.00: Issued, credit 1,900.00. 500.00: Issued (exactly the threshold), credit 1,400.00. 500.01: Pending Approval, available credit 899.99 (a disbursement of 900.00 is refused). After the Administrator rejects the 500.01, a 600.00 disbursement is created and approved: credit 800.00; the Clerk voids it the same day: credit 1,400.00 again.</div>
+
+  <h2>33. Billing: collections and payment plan change</h2>
+  <h3>33.1 Collections</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">COL-1</td><td>Actions &gt; Send to Collections (Billing Clerk). <b>Eligibility:</b> a balance of at least <b>$25.00</b> and at least <b>30 days</b>: for a canceled policy 30 days after the cancellation date (the balance is the cancellation balance owed), for an In Force policy 30 days after the due date of its oldest Past Due invoice (the past-due balance). The screen shows the balance, the days and the reason when the account is not eligible. Required: <b>Collection Agency</b> (Northstar Recovery or Apex Collections).</td></tr>
+    <tr><td class="rid">COL-2</td><td>The account is then <b>In Collections</b> (banner, history, policy note). It cannot be sent twice and cannot be written off (WOF-4).</td></tr>
+    <tr><td class="rid">COL-3</td><td>A payment recorded while the account is in collections is <b>flagged</b> (a <i>Collections</i> mark in the payment list and an account history entry that the agency must be told).</td></tr>
+    <tr><td class="rid">COL-4</td><td><b>Recall</b> (Billing Clerk or Administrator) with a reason (Paid in full, Settlement agreed, Agency error, Customer dispute). <i>Paid in full</i> needs a balance of 0.00. The status becomes Recalled and the account can be sent again later if it is eligible again. The Desktop activities of a Billing Clerk list the eligible accounts.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> A Monthly policy with no payment. Billing date day 45 after the due date: the batch sends the notice of cancellation (cancellation date day 55 = 45 + 10). Day 60: the batch cancels the policy for non-payment (balance owed = earned premium + fees). Day 84 (29 days after the cancellation): not eligible. Day <b>85</b> (30 days): eligible, the Clerk sends it to Apex Collections. A payment of half the balance is flagged; Recall as Paid in full is refused until the balance is 0.00.</div>
+  <h3>33.2 Payment plan change</h3>
+  <table>
+    <tr><th>ID</th><th>Requirement</th></tr>
+    <tr><td class="rid">PLN-1</td><td>Actions &gt; Change Payment Plan (Billing Clerk). The policy must be <b>In Force</b>, have no notice of cancellation and no past-due balance. The new plan must differ from the current one (Pay in Full, Quarterly, Monthly) and the term must still have an <b>unbilled installment</b> to reschedule.</td></tr>
+    <tr><td class="rid">PLN-2</td><td><b>New schedule.</b> The invoices already billed or paid stay as they are. The premium of the invoices that are still <b>Planned</b> is added up and re-spread over the new plan: Quarterly (due every 3 months from the effective date), Monthly (every month) or Pay in Full (one invoice at the due date of the next planned invoice). Only due dates whose bill date (due date - 21 days) is after the billing date count. The parts follow BIL-4 (the last invoice takes the cents) and the installment fee of the new plan applies (BIL-2, BIL-3). The <b>total premium of all invoices does not change</b>. The screen previews the new invoices before you submit.</td></tr>
+    <tr><td class="rid">PLN-3</td><td><b>Fee.</b> The first plan change of a policy is <b>free</b>; every later change costs <b>$10.00</b>, billed at once as a <i>Payment plan change fee</i> invoice. The change is written in the account history, the policy history and the <i>Payment Plan Changes</i> panel.</td></tr>
+    <tr><td class="rid">API-11</td><td><code>GET|POST /policies/{number}/collections</code>, <code>POST .../collections/recall</code>, <code>POST .../payment-plan-quotes</code>, <code>POST .../payment-plan-changes</code>; the billing view shows <code>collections</code>, <code>paymentsInCollections</code> and <code>planChanges</code>.</td></tr>
+  </table>
+  <div class="tip"><b>Worked example.</b> Policy PA0005001 (Monthly, down payment 103.40 paid, invoice 2 of 40.60 billed): the planned invoices 3 to 12 hold 10 x 37.60 = <b>376.00</b> of premium. Change to Quarterly (fee 0.00): three invoices of premium <b>125.33, 125.33 and 125.34</b> (sum 376.00) plus the 5.00 fee each: <b>130.33, 130.33 and 130.34</b>, due 3, 6 and 9 months after the effective date. The premium of all invoices stays 517.00. Changing back to Monthly now costs <b>10.00</b> (a Fee invoice).</div>
+
+  <h2>8. How to practise</h2>
+  <h3>Manual testing</h3>
+  <p>A ready-made step-by-step script with expected results is in the <a href="walkthrough.html">manual walkthrough</a>.</p>
+  <ol>
+    <li>Read sections 2 to 7 and write test cases: positive, negative and boundary (for example effective date today, yesterday and day 61; a driver turning 25 on the effective date).</li>
+    <li>Execute them. For every mismatch write a defect report: title, steps, expected result (with the requirement ID), actual result, severity.</li>
+    <li>Open the <b>Test Lab</b> (purple button in the application). Choose <b>Mystery: policy</b>, <b>Mystery: claims</b> or <b>Mystery: billing</b>: five seeded defects become active and are not named. Find as many as you can, then reveal the answer key and compare.</li>
+  </ol>
+  <h3>Good test charters</h3>
+  <ul>
+    <li>Rating: change one factor at a time and recompute the premium by hand with the worked example.</li>
+    <li>Underwriting: take each trigger through the full path Producer request, Underwriter approval, bind.</li>
+    <li>Data integrity: edit data after quoting; use Back and Next; open the same submission after logging out and in.</li>
+    <li>Roles: try each page as each role; try the browser Back button after logging out.</li>
+    <li>Dates: leap day, month end, 6 month versus 12 month terms for the expiration date.</li>
+    <li>Claims: loss dates on the effective date, the day before, the expiration date and the cancellation date; a canceled policy; a policy that is Bound but not issued.</li>
+    <li>Money: pay exactly $5,000.00, $5,000.01 and $25,000.01; pay more than the reserve; pay twice against a deductible; reject a payment and pay again.</li>
+    <li>Roles: walk one claim as Adjuster, Supervisor and Producer and compare what each can do.</li>
+    <li>Billing schedules: bind one policy on each plan and check every invoice amount and due date against BIL-1 to BIL-5 with a calculator.</li>
+    <li>Delinquency timeline: move the billing date to each of day 0, 5, 6, 10, 11 and 21 after a due date and run the batch each time. Write down what you expect first.</li>
+    <li>Payments: pay less, exactly, and more than the balance; pay with each method with a good and a bad reference; reverse a payment and check the fee; refund more than the credit.</li>
+    <li>Change and renewal: add a vehicle on day 1, mid-term and on the last day; remove a vehicle (a credit); try to renew too early; compare the renewal total with a hand calculation.</li>
+    <li>List views: create more than 8 accounts, search with no criteria and check paging, sorting across pages and what happens to the selection when you change page or sort.</li>
+    <li>Cross-module: cancel for non-payment, then file claims with loss dates before the cancellation, during the lapse and after reinstatement.</li>
+  </ul>
+  <h3>Defect report template</h3>
+  <table>
+    <tr><th>Title</th><td>One line: what is wrong and where</td></tr>
+    <tr><th>Environment</th><td>User, browser, defect mode</td></tr>
+    <tr><th>Steps</th><td>Numbered, with the exact data used</td></tr>
+    <tr><th>Expected</th><td>Requirement ID and the correct value</td></tr>
+    <tr><th>Actual</th><td>What the application did, with a screenshot</td></tr>
+    <tr><th>Severity / priority</th><td>Business impact, how likely users meet it</td></tr>
+  </table>
+  <p class="muted">Automation exercises for this application (Selenium page objects, BDD, RestAssured) are in the <b>Insurance Lab</b> section of the app. The element ids in the application are stable and follow a long, screen-qualified pattern on purpose.</p>
+</div>
+</body>
+</html>
